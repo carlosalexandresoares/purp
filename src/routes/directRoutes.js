@@ -4,6 +4,7 @@ const prisma = require('../database/prisma');
 const auth = require('../middleware/authMiddleware');
 const media = require('../services/chatMedia');
 const direct = require('../services/direct');
+const presence = require('../services/directPresence');
 const notifications = require('../services/notifications');
 const moderation = require('../services/moderation');
 
@@ -46,6 +47,7 @@ router.patch('/settings', async (req, res) => {
     for (const socket of io.sockets.sockets.values()) if (socket.user?.id === req.userId) socket.user.presenceStatus = settings.presenceStatus;
     if (settings.presenceStatus === 'INVISIBLE') req.app.get('removeInvisibleVoiceUser')?.(req.userId);
     req.app.get('refreshPresence')?.(req.userId);
+    presence.broadcast(io, req.userId).catch(error => console.error('Erro ao publicar presença:', error));
     res.json({ settings });
   } catch (error) { fail(res, error); }
 });
@@ -126,18 +128,8 @@ router.get('/conversations', async (req, res) => {
     const search = String(req.query.search || '').trim().slice(0, 80);
     const archived = req.query.archived === 'true';
     const page = Math.max(1, Math.min(20, Number.parseInt(req.query.page, 10) || 1));
-    const deliveryWhere = {
-      senderId: { not: req.userId }, deliveredAt: null,
-      conversation: { OR: [{ userAId: req.userId }, { userBId: req.userId }] },
-    };
-    const pendingDeliveries = await prisma.directMessage.findMany({ where: deliveryWhere, take: 100,
-      select: { id: true, senderId: true, conversationId: true } });
-    if (pendingDeliveries.length) {
-      await prisma.directMessage.updateMany({ where: { id: { in: pendingDeliveries.map(item => item.id) }, deliveredAt: null }, data: { deliveredAt: new Date() } });
-      for (const senderId of new Set(pendingDeliveries.map(item => item.senderId))) {
-        req.app.get('io').to(userRoom(senderId)).emit('direct-delivered');
-      }
-    }
+    const io = req.app.get('io');
+    await presence.markDelivered(io, req.userId);
     const rows = await prisma.directConversation.findMany({ where: {
       AND: [
         { OR: [{ userAId: req.userId }, { userBId: req.userId }] },
@@ -149,10 +141,11 @@ router.get('/conversations', async (req, res) => {
       settings: archived ? { some: { userId: req.userId, archived: true } } : { none: { userId: req.userId, archived: true } },
     }, orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }], skip: (page - 1) * 50, take: 51, select: {
       id: true, status: true, requesterId: true, userAId: true, userBId: true, updatedAt: true,
-      userA: { select: { id: true, username: true, avatar: true, presenceStatus: true, statusText: true } },
-      userB: { select: { id: true, username: true, avatar: true, presenceStatus: true, statusText: true } },
+      userA: { select: { id: true, username: true, avatar: true, presenceStatus: true, statusText: true, lastSeenAt: true } },
+      userB: { select: { id: true, username: true, avatar: true, presenceStatus: true, statusText: true, lastSeenAt: true } },
       settings: { where: { userId: req.userId }, select: { muted: true, pinned: true, archived: true } },
-      messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, type: true, content: true, createdAt: true, deletedAt: true } },
+      messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, senderId: true, type: true, content: true,
+        createdAt: true, deliveredAt: true, readAt: true, deletedAt: true } },
     } });
     const ids = rows.slice(0, 50).map(item => item.id);
     const unread = ids.length ? await prisma.directMessage.groupBy({ by: ['conversationId'], where: {
@@ -162,8 +155,7 @@ router.get('/conversations', async (req, res) => {
     const conversations = rows.slice(0, 50).map(item => ({
       id: item.id, status: item.status, incomingRequest: item.status === 'PENDING' && item.requesterId !== req.userId,
       outgoingRequest: item.status === 'PENDING' && item.requesterId === req.userId,
-      other: (() => { const other = item.userAId === req.userId ? item.userB : item.userA;
-        return other.presenceStatus === 'INVISIBLE' ? { ...other, presenceStatus: null, statusText: null } : other; })(),
+      other: presence.publicOther(io, item.userAId === req.userId ? item.userB : item.userA),
       settings: item.settings[0] || { muted: false, pinned: false, archived: false },
       lastMessage: item.messages[0] || null, unreadCount: unreadMap.get(item.id) || 0, updatedAt: item.updatedAt,
     }));
@@ -178,7 +170,7 @@ router.get('/conversations/:id', async (req, res) => {
     const otherId = direct.otherId(conversation, req.userId);
     const [other, settings] = await Promise.all([
       prisma.user.findUnique({ where: { id: otherId }, select: {
-        id: true, username: true, avatar: true, presenceStatus: true, statusText: true,
+        id: true, username: true, avatar: true, presenceStatus: true, statusText: true, lastSeenAt: true,
       } }),
       prisma.directSettings.findUnique({ where: { conversationId_userId: { conversationId: conversation.id, userId: req.userId } },
         select: { muted: true, pinned: true, archived: true } }),
@@ -187,7 +179,7 @@ router.get('/conversations/:id', async (req, res) => {
     res.json({ conversation: { ...conversation,
       incomingRequest: conversation.status === 'PENDING' && conversation.requesterId !== req.userId,
       outgoingRequest: conversation.status === 'PENDING' && conversation.requesterId === req.userId,
-      other: other.presenceStatus === 'INVISIBLE' ? { ...other, presenceStatus: null, statusText: null } : other,
+      other: presence.publicOther(req.app.get('io'), other),
       settings: settings || { muted: false, pinned: false, archived: false },
     } });
   } catch (error) { fail(res, error); }
@@ -255,19 +247,36 @@ router.get('/conversations/:id/messages', async (req, res) => {
       ...(type ? { type } : {}),
       ...((from || to) ? { createdAt: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } } : {}),
     }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 41, select: direct.messageSelect });
-    const now = new Date();
-    const unread = await prisma.directMessage.updateMany({ where: { conversationId: conversation.id,
-      senderId: { not: req.userId }, readAt: null }, data: { readAt: now, deliveredAt: now } });
-    if (unread.count) {
-      notify(req, conversation, 'direct-read', { conversationId: conversation.id, readAt: now });
-    }
+    // read=0 carrega o histórico sem marcar como lido (aba em segundo plano ou páginas antigas).
+    if (req.query.read !== '0') await presence.markRead(req.app.get('io'), conversation, req.userId);
     res.json({ messages: rows.slice(0, 40).reverse().map(direct.publicMessage), hasMore: rows.length > 40 });
   } catch (error) { fail(res, error); }
 });
 
+router.post('/conversations/:id/read', async (req, res) => {
+  try {
+    const conversation = await allowed(req, res); if (!conversation) return;
+    res.json({ read: await presence.markRead(req.app.get('io'), conversation, req.userId) });
+  } catch (error) { fail(res, error); }
+});
+
+// O cliente gera um identificador por mensagem para que reenvios não dupliquem nada.
+const CLIENT_KEY = /^[A-Za-z0-9_-]{8,64}$/;
+const storedKey = (userId, clientKey) => `dm:${userId}:${clientKey}`;
+async function existingByKey(userId, conversationId, clientKey) {
+  if (!clientKey) return null;
+  const found = await prisma.directMessage.findUnique({ where: { clientKey: storedKey(userId, clientKey) },
+    select: direct.messageSelect });
+  return found && found.senderId === userId && found.conversationId === conversationId ? found : null;
+}
+
 router.post('/conversations/:id/messages', async (req, res) => {
   try {
     const conversation = await allowed(req, res); if (!conversation) return;
+    const clientKey = req.body?.clientKey ?? null;
+    if (clientKey !== null && (typeof clientKey !== 'string' || !CLIENT_KEY.test(clientKey))) throw problem('Identificador de envio inválido.');
+    const repeated = await existingByKey(req.userId, conversation.id, clientKey);
+    if (repeated) return res.json({ message: { ...direct.publicMessage(repeated), clientKey } });
     if (conversation.status !== 'ACTIVE' && !(conversation.status === 'PENDING' && conversation.requesterId === req.userId)) throw problem('Solicitação ainda não aceita.', 403);
     if (await direct.blocked(conversation.userAId, conversation.userBId)) throw problem('Conversa bloqueada.', 403);
     const recipient = await prisma.user.findUnique({ where: { id: direct.otherId(conversation, req.userId) }, select: { id: true, directPrivacy: true } });
@@ -290,14 +299,23 @@ router.post('/conversations/:id/messages', async (req, res) => {
     if (replyToId && !await prisma.directMessage.findFirst({ where: { id: replyToId, conversationId: conversation.id, deletedAt: null }, select: { id: true } })) throw problem('Resposta inválida.');
     const other = direct.otherId(conversation, req.userId);
     const online = req.app.get('io').sockets.adapter.rooms.get(userRoom(other))?.size > 0;
-    const message = await prisma.$transaction(async tx => {
-      const created = await tx.directMessage.create({ data: { conversationId: conversation.id, senderId: req.userId,
-        type, content, mediaId: type === 'TEXT' ? null : mediaId, replyToId: replyToId || null,
-        deliveredAt: online ? new Date() : null }, select: direct.messageSelect });
-      await tx.directConversation.update({ where: { id: conversation.id }, data: { updatedAt: new Date() } });
-      return created;
-    });
-    notify(req, conversation, 'direct-message', direct.publicMessage(message));
+    let message;
+    try {
+      message = await prisma.$transaction(async tx => {
+        const created = await tx.directMessage.create({ data: { conversationId: conversation.id, senderId: req.userId,
+          clientKey: clientKey ? storedKey(req.userId, clientKey) : null,
+          type, content, mediaId: type === 'TEXT' ? null : mediaId, replyToId: replyToId || null,
+          deliveredAt: online ? new Date() : null }, select: direct.messageSelect });
+        await tx.directConversation.update({ where: { id: conversation.id }, data: { updatedAt: new Date() } });
+        return created;
+      });
+    } catch (error) {
+      // Dois envios simultâneos com o mesmo identificador: o segundo devolve o primeiro.
+      const winner = error.code === 'P2002' && await existingByKey(req.userId, conversation.id, clientKey);
+      if (!winner) throw error;
+      return res.json({ message: { ...direct.publicMessage(winner), clientKey } });
+    }
+    notify(req, conversation, 'direct-message', { ...direct.publicMessage(message), clientKey });
     void (async () => {
       const muted = await prisma.directSettings.findUnique({ where: { conversationId_userId: { conversationId: conversation.id, userId: other } },
         select: { muted: true } });
@@ -306,7 +324,7 @@ router.post('/conversations/:id/messages', async (req, res) => {
         body: `${message.sender.username} enviou uma mensagem.`, href: `/direct.html?conversation=${conversation.id}&message=${message.id}`,
         io: req.app.get('io') });
     })().catch(error => console.error('Falha na notificação de DM:', error));
-    res.status(201).json({ message: direct.publicMessage(message) });
+    res.status(201).json({ message: { ...direct.publicMessage(message), clientKey } });
   } catch (error) { fail(res, error); }
 });
 

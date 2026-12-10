@@ -147,6 +147,7 @@ model User {
   presenceStatus PresenceStatus @default(ONLINE)
   profileVisibility ProfileVisibility @default(PUBLIC)
   statusText String? @db.VarChar(100)
+  lastSeenAt DateTime?
 
   avatar String?
   banner String?

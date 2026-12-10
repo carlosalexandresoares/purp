@@ -12,14 +12,22 @@ let selected = null;
 let tab = 'chats';
 let listPage = 1;
 let before = null;
+let hasOlder = false;
+let loadingOlder = false;
 let currentSearch = '';
 let currentSearchFilters = {};
-let replyToId = null;
+let replyTo = null;
 let currentUser = null;
 let typingTimer = null;
+let typingClearTimer = null;
 let recorder = null;
 let recordedChunks = [];
+let connectedOnce = false;
 const mediaUrls = new Map();
+// Mensagens da conversa aberta, por id real ou "tmp-<clientKey>" enquanto não confirmadas.
+const messages = new Map();
+const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
 async function request(path, options = {}) {
   const response = await fetch(`/api/direct${path}`, { ...options, headers: {
@@ -38,11 +46,39 @@ async function request(path, options = {}) {
   return data;
 }
 
+// Envio de arquivo com progresso (fetch não informa o progresso do upload).
+function uploadWithProgress(path, form, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `/api/direct${path}`);
+    xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.upload.addEventListener('progress', event => { if (event.lengthComputable) onProgress(event.loaded / event.total); });
+    xhr.addEventListener('load', () => {
+      let data = {};
+      try { data = JSON.parse(xhr.responseText); } catch { /* resposta não JSON */ }
+      if (xhr.status === 401) { localStorage.removeItem('authToken'); location.replace('/login.html'); }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+      else reject(new Error(data.message || 'Não foi possível enviar o arquivo.'));
+    });
+    xhr.addEventListener('error', () => reject(new Error('Sem conexão. Toque na mensagem para reenviar.')));
+    xhr.send(form);
+  });
+}
+
+function newKey() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  return [...crypto.getRandomValues(new Uint8Array(16))].map(byte => byte.toString(16).padStart(2, '0')).join('');
+}
+const viewing = () => document.visibilityState === 'visible';
+const isMobile = () => matchMedia('(pointer: coarse)').matches;
+const keyOf = message => message.pending || message.failed ? `tmp-${message.clientKey}` : message.id;
+
 function status(message, target = 'dm-chat-status') { $(target).textContent = message; }
 function avatar(user) {
   const element = document.createElement('span'); element.className = 'dm-row-avatar';
   if (user.avatar) { const image = document.createElement('img'); image.src = user.avatar; image.alt = ''; element.append(image); }
   else element.textContent = user.username.slice(0, 1).toUpperCase();
+  if (user.online) { const dot = document.createElement('i'); dot.className = 'dm-online-dot'; dot.setAttribute('aria-label', 'online'); element.append(dot); }
   return element;
 }
 function readableType(message) {
@@ -51,6 +87,38 @@ function readableType(message) {
   return message.type === 'AUDIO' ? 'Áudio' : message.type === 'STICKER' ? 'Figurinha' :
     message.type === 'IMAGE' ? 'Imagem' : message.content;
 }
+const time = value => new Date(value).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+function lastSeenText(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(date).setHours(0, 0, 0, 0)) / 86400000);
+  if (days <= 0) return `visto por último hoje às ${time(date)}`;
+  if (days === 1) return `visto por último ontem às ${time(date)}`;
+  return `visto por último em ${date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} às ${time(date)}`;
+}
+function presenceText(other) {
+  const label = { AWAY: 'Ausente', BUSY: 'Ocupado' }[other.presenceStatus];
+  const main = other.online ? ['online', label].filter(Boolean).join(' • ') : lastSeenText(other.lastSeenAt);
+  return [main, other.statusText].filter(Boolean).join(' • ');
+}
+// ✓ enviada • ✓✓ entregue • ✓✓ destacado lida
+function tick(message) {
+  if (message.pending) return { text: '🕓', label: 'Enviando', cls: 'pending' };
+  if (message.failed) return { text: '!', label: 'Não enviada. Toque para reenviar', cls: 'failed' };
+  if (message.readAt) return { text: '✓✓', label: 'Lida', cls: 'read' };
+  if (message.deliveredAt) return { text: '✓✓', label: 'Entregue', cls: 'delivered' };
+  return { text: '✓', label: 'Enviada', cls: 'sent' };
+}
+function tickElement(message) {
+  const info = tick(message);
+  const element = document.createElement('span'); element.className = `dm-tick ${info.cls}`;
+  element.textContent = info.text; element.title = info.label; element.setAttribute('aria-label', info.label);
+  return element;
+}
+
+/* ---------- Lista de conversas ---------- */
+let listTimer = null;
+function scheduleList() { clearTimeout(listTimer); listTimer = setTimeout(() => loadConversations(), 250); }
 async function loadConversations(append = false) {
   try {
     if (!append) listPage = 1;
@@ -59,130 +127,328 @@ async function loadConversations(append = false) {
     conversations = append ? [...conversations, ...data.conversations] : data.conversations;
     $('dm-list-more').classList.toggle('hidden', !data.hasMore);
     if (data.hasMore) listPage = data.nextPage;
-    const incoming = conversations.filter(item => item.incomingRequest);
-    $('dm-request-count').textContent = incoming.length ? `(${incoming.length})` : '';
-    const shown = conversations.filter(item => tab === 'requests' ? item.incomingRequest : !item.incomingRequest);
-    $('dm-list').replaceChildren();
-    for (const conversation of shown) {
-      const button = document.createElement('button'); button.type = 'button'; button.className = 'dm-row';
-      button.classList.toggle('active', selected?.id === conversation.id);
-      button.append(avatar(conversation.other));
-      const body = document.createElement('span'); body.className = 'dm-row-body';
-      const name = document.createElement('strong'); name.textContent = conversation.other.username;
-      const preview = document.createElement('small'); preview.textContent = conversation.incomingRequest ? 'Solicitação de conversa' :
-        conversation.outgoingRequest ? 'Aguardando resposta' : readableType(conversation.lastMessage);
-      body.append(name, preview); button.append(body);
-      if (conversation.unreadCount) { const badge = document.createElement('span'); badge.className = 'dm-badge'; badge.textContent = conversation.unreadCount; button.append(badge); }
-      button.addEventListener('click', () => openConversation(conversation));
-      $('dm-list').append(button);
-    }
-    status(shown.length ? '' : tab === 'requests' ? 'Nenhuma solicitação.' : 'Nenhuma conversa aqui.', 'dm-list-status');
+    renderList();
   } catch (error) { status(error.message, 'dm-list-status'); }
 }
+function renderList() {
+  const incoming = conversations.filter(item => item.incomingRequest);
+  $('dm-request-count').textContent = incoming.length ? `(${incoming.length})` : '';
+  const shown = conversations.filter(item => tab === 'requests' ? item.incomingRequest : !item.incomingRequest);
+  $('dm-list').replaceChildren();
+  for (const conversation of shown) {
+    const button = document.createElement('button'); button.type = 'button'; button.className = 'dm-row';
+    button.classList.toggle('active', selected?.id === conversation.id);
+    button.append(avatar(conversation.other));
+    const body = document.createElement('span'); body.className = 'dm-row-body';
+    const name = document.createElement('strong'); name.textContent = conversation.other.username;
+    const preview = document.createElement('small');
+    const last = conversation.lastMessage;
+    if (conversation.incomingRequest) preview.textContent = 'Solicitação de conversa';
+    else if (conversation.outgoingRequest) preview.textContent = 'Aguardando resposta';
+    else {
+      if (last && last.senderId === currentUser?.id && !last.deletedAt) preview.append(tickElement(last), ' ');
+      preview.append(readableType(last));
+    }
+    body.append(name, preview); button.append(body);
+    if (conversation.unreadCount) { const badge = document.createElement('span'); badge.className = 'dm-badge'; badge.textContent = conversation.unreadCount; button.append(badge); }
+    button.addEventListener('click', () => openConversation(conversation));
+    $('dm-list').append(button);
+  }
+  status(shown.length ? '' : tab === 'requests' ? 'Nenhuma solicitação.' : 'Nenhuma conversa aqui.', 'dm-list-status');
+}
 
+/* ---------- Mensagens ---------- */
 async function assetUrl(id) {
   if (!mediaUrls.has(id)) mediaUrls.set(id, (async () => {
     const response = await fetch(`/api/direct/media/${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${token}` } });
-    if (!response.ok) throw new Error('Anexo indisponível.');
+    if (!response.ok) { mediaUrls.delete(id); throw new Error('Anexo indisponível.'); }
     return URL.createObjectURL(await response.blob());
   })());
   return mediaUrls.get(id);
 }
 function setReply(message) {
-  replyToId = message.id;
+  replyTo = { id: message.id, content: message.content, type: message.type, deletedAt: null, sender: { username: message.sender.username } };
   $('dm-reply-label').textContent = `Respondendo a ${message.sender.username}: ${readableType(message).slice(0, 60)}`;
   $('dm-reply').classList.remove('hidden'); $('dm-input').focus();
 }
-function clearReply() { replyToId = null; $('dm-reply').classList.add('hidden'); }
+function clearReply() { replyTo = null; $('dm-reply').classList.add('hidden'); }
 
-function renderMessage(message, prepend = false) {
-  if ($('dm-messages').querySelector(`[data-id="${CSS.escape(message.id)}"]`)) return;
-  const element = document.createElement('article'); element.className = 'dm-message'; element.dataset.id = message.id;
+function buildMessage(message) {
+  const element = document.createElement('article'); element.className = 'dm-message'; element.dataset.id = keyOf(message);
+  if (message.clientKey) element.dataset.key = message.clientKey;
   const mine = message.senderId === currentUser.id; element.classList.toggle('mine', mine);
+  element.classList.toggle('pending', Boolean(message.pending)); element.classList.toggle('failed', Boolean(message.failed));
   const meta = document.createElement('div'); meta.className = 'dm-message-meta';
   const name = document.createElement('strong'); name.textContent = message.sender.username;
-  const date = document.createElement('time'); date.textContent = new Date(message.createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const date = document.createElement('time'); date.textContent = time(message.createdAt);
   meta.append(name, date);
-  if (mine && !message.deletedAt) { const delivery = document.createElement('span');
-    delivery.textContent = message.readAt ? 'Lido' : message.deliveredAt ? 'Entregue' : 'Enviado'; meta.append(delivery); }
+  if (mine && !message.deletedAt) meta.append(tickElement(message));
   element.append(meta);
-  if (message.replyTo) { const quote = document.createElement('small'); quote.textContent = `↳ ${message.replyTo.deletedAt ? 'Mensagem excluída' : message.replyTo.content || readableType(message.replyTo)}`; element.append(quote); }
+  if (message.replyTo) { const quote = document.createElement('small'); quote.className = 'dm-quote'; quote.textContent = `↳ ${message.replyTo.deletedAt ? 'Mensagem excluída' : message.replyTo.content || readableType(message.replyTo)}`;
+    if (message.replyTo.id) quote.addEventListener('click', () => $('dm-messages').querySelector(`[data-id="${CSS.escape(message.replyTo.id)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+    element.append(quote); }
   if (message.deletedAt) { const deleted = document.createElement('i'); deleted.textContent = 'Mensagem excluída'; element.append(deleted); }
   else if (message.type === 'TEXT') { const text = document.createElement('p'); text.textContent = message.content; element.append(text); }
   else {
     const file = message.type === 'AUDIO' ? document.createElement('audio') : document.createElement('img');
     if (message.type === 'AUDIO') file.controls = true;
     else file.alt = message.type === 'STICKER' ? 'Figurinha' : 'Imagem enviada';
-    assetUrl(message.mediaId).then(url => { file.src = url; }).catch(() => { file.replaceWith(document.createTextNode('Anexo indisponível')); });
+    if (message.localUrl) file.src = message.localUrl;
+    else if (message.mediaId) assetUrl(message.mediaId).then(url => { file.src = url; }).catch(() => { file.replaceWith(document.createTextNode('Anexo indisponível')); });
     element.append(file);
+    if (message.uploading) { const bar = document.createElement('div'); bar.className = 'dm-progress';
+      const fill = document.createElement('span'); fill.style.width = `${Math.round((message.progress || 0) * 100)}%`; bar.append(fill); element.append(bar); }
   }
-  if (!message.deletedAt) {
+  if (message.failed) {
+    const retryButton = document.createElement('button'); retryButton.type = 'button'; retryButton.className = 'dm-retry';
+    retryButton.textContent = 'Não enviada • Tentar de novo'; retryButton.addEventListener('click', () => retry(message.clientKey));
+    const discard = document.createElement('button'); discard.type = 'button'; discard.className = 'dm-retry'; discard.textContent = 'Descartar';
+    discard.addEventListener('click', () => { messages.delete(keyOf(message)); element.remove(); });
+    element.append(retryButton, discard);
+  } else if (!message.deletedAt && !message.pending) {
     const actions = document.createElement('div'); actions.className = 'dm-message-actions';
     const respond = document.createElement('button'); respond.type = 'button'; respond.textContent = 'Responder'; respond.addEventListener('click', () => setReply(message)); actions.append(respond);
     for (const emoji of ['❤️', '😂', '👍']) {
       const react = document.createElement('button'); react.type = 'button'; react.textContent = emoji;
-      react.addEventListener('click', async () => { try { await request(`/messages/${message.id}/reaction`, { method: 'PUT', body: JSON.stringify({ emoji }) }); } catch (error) { status(error.message); } });
+      const own = message.reactions?.find(item => item.userId === currentUser.id)?.emoji === emoji;
+      react.classList.toggle('active', own);
+      react.addEventListener('click', async () => { try { await request(`/messages/${message.id}/reaction`, { method: 'PUT', body: JSON.stringify({ emoji: own ? null : emoji }) }); } catch (error) { status(error.message); } });
       actions.append(react);
     }
     if (mine) { const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Excluir';
-      remove.addEventListener('click', async () => { try { await request(`/messages/${message.id}`, { method: 'DELETE' }); } catch (error) { status(error.message); } }); actions.append(remove); }
+      remove.addEventListener('click', async () => { if (!confirm('Excluir esta mensagem para os dois?')) return; try { await request(`/messages/${message.id}`, { method: 'DELETE' }); } catch (error) { status(error.message); } }); actions.append(remove); }
     element.append(actions);
   }
   if (message.reactions?.length) { const reactions = document.createElement('small'); reactions.className = 'dm-reactions'; reactions.textContent = message.reactions.map(item => item.emoji).join(' '); element.append(reactions); }
   let touchX = null;
   element.addEventListener('touchstart', event => { touchX = event.touches[0]?.clientX; }, { passive: true });
-  element.addEventListener('touchend', event => { if (touchX !== null && event.changedTouches[0].clientX - touchX > 65 && !message.deletedAt) setReply(message); touchX = null; });
-  if (prepend) $('dm-messages').prepend(element); else $('dm-messages').append(element);
+  element.addEventListener('touchend', event => { if (touchX !== null && event.changedTouches[0].clientX - touchX > 65 && !message.deletedAt && !message.pending && !message.failed) setReply(message); touchX = null; });
+  return element;
+}
+const box = () => $('dm-messages');
+const elementFor = key => box().querySelector(`[data-id="${CSS.escape(key)}"]`);
+const nearBottom = () => box().scrollHeight - box().scrollTop - box().clientHeight < 120;
+const toBottom = () => { box().scrollTop = box().scrollHeight; };
+
+function redraw(message) {
+  const element = elementFor(keyOf(message));
+  if (element) element.replaceWith(buildMessage(message));
+}
+// Mensagens confirmadas ficam antes das que ainda estão sendo enviadas.
+function appendMessage(message) {
+  messages.set(keyOf(message), message);
+  const element = buildMessage(message);
+  const firstPending = message.pending || message.failed ? null : box().querySelector('.dm-message.pending, .dm-message.failed');
+  if (firstPending) box().insertBefore(element, firstPending); else box().append(element);
+}
+// Recebe uma mensagem do servidor (resposta do envio ou evento em tempo real) sem duplicar.
+function upsertMessage(message) {
+  const temp = message.clientKey ? messages.get(`tmp-${message.clientKey}`) : null;
+  const tempElement = temp && elementFor(`tmp-${message.clientKey}`);
+  const known = messages.get(message.id);
+  const merged = { ...known, ...message, pending: false, failed: false, uploading: false };
+  if (temp?.localUrl && message.mediaId) { mediaUrls.set(message.mediaId, Promise.resolve(temp.localUrl)); }
+  if (temp) messages.delete(`tmp-${message.clientKey}`);
+  messages.set(message.id, merged);
+  const existing = elementFor(message.id);
+  if (existing) { existing.replaceWith(buildMessage(merged)); tempElement?.remove(); }
+  else if (tempElement) tempElement.replaceWith(buildMessage(merged));
+  else { const stick = nearBottom(); appendMessage(merged); if (stick || merged.senderId === currentUser.id) toBottom(); }
 }
 
 async function loadMessages(reset = false) {
   if (!selected) return;
   const id = selected.id;
   try {
-    if (reset) { before = null; $('dm-messages').replaceChildren(); }
-    const query = new URLSearchParams({ ...(before ? { before } : {}), ...(currentSearch ? { search: currentSearch } : {}), ...currentSearchFilters });
+    const keep = reset ? [...messages.values()].filter(item => item.pending || item.failed) : [];
+    const query = new URLSearchParams({ ...(!reset && before ? { before } : {}), ...(currentSearch ? { search: currentSearch } : {}), ...currentSearchFilters,
+      ...(!reset || !viewing() ? { read: '0' } : {}) });
     const data = await request(`/conversations/${id}/messages?${query}`);
     if (selected?.id !== id) return;
-    for (const message of reset ? data.messages : [...data.messages].reverse()) renderMessage(message, !reset);
+    if (reset) {
+      messages.clear(); box().replaceChildren();
+      for (const message of data.messages) appendMessage(message);
+      for (const message of keep) if (message.conversationId === id) appendMessage(message);
+      toBottom();
+      if (viewing()) { const conversation = conversations.find(item => item.id === id); if (conversation) conversation.unreadCount = 0; renderList(); }
+    } else {
+      const height = box().scrollHeight;
+      for (const message of [...data.messages].reverse()) {
+        if (messages.has(message.id)) continue;
+        messages.set(message.id, message); box().prepend(buildMessage(message));
+      }
+      box().scrollTop += box().scrollHeight - height;
+    }
     before = data.messages[0]?.id || before;
+    hasOlder = data.hasMore;
     $('dm-more-messages').classList.toggle('hidden', !data.hasMore);
-    if (reset) $('dm-messages').scrollTop = $('dm-messages').scrollHeight;
-    loadConversations();
   } catch (error) { status(error.message); }
 }
+async function loadOlder() {
+  if (!hasOlder || loadingOlder || !selected) return;
+  loadingOlder = true;
+  try { await loadMessages(); } finally { loadingOlder = false; }
+}
+
+let readTimer = null;
+function markRead() {
+  if (!selected || !viewing() || selected.incomingRequest) return;
+  clearTimeout(readTimer);
+  const id = selected.id;
+  readTimer = setTimeout(async () => {
+    try { await request(`/conversations/${id}/read`, { method: 'POST' }); }
+    catch { /* tentará de novo na próxima mensagem */ }
+  }, 300);
+}
+
+/* ---------- Rascunhos ---------- */
+const DRAFTS_KEY = 'purp-dm-drafts';
+const drafts = new Map(Object.entries((() => { try { return JSON.parse(localStorage.getItem(DRAFTS_KEY)) || {}; } catch { return {}; } })()));
+function saveDraft() {
+  if (!selected) return;
+  const value = $('dm-input').value;
+  if (value.trim()) drafts.set(selected.id, value); else drafts.delete(selected.id);
+  try { localStorage.setItem(DRAFTS_KEY, JSON.stringify(Object.fromEntries(drafts))); } catch { /* armazenamento cheio */ }
+}
+function autoGrow() { const input = $('dm-input'); input.style.height = 'auto'; input.style.height = `${Math.min(input.scrollHeight, 140)}px`; }
+
+function renderHeader() {
+  if (!selected) return;
+  $('dm-person-status').textContent = presenceText(selected.other);
+}
 async function openConversation(conversation) {
-  selected = conversation; currentSearch = ''; currentSearchFilters = {}; $('dm-message-search').classList.add('hidden');
+  if (selected) saveDraft();
+  selected = conversation; currentSearch = ''; currentSearchFilters = {}; before = null; hasOlder = false;
+  $('dm-message-search').classList.add('hidden');
   $('dm-message-search').reset(); shell.classList.add('chat-open'); clearReply();
   $('dm-empty').classList.add('hidden'); $('dm-conversation').classList.remove('hidden');
   $('dm-person').textContent = conversation.other.username;
   $('dm-person').href = `/perfil.html?id=${encodeURIComponent(conversation.other.id)}`;
-  $('dm-person-status').textContent = conversation.other.presenceStatus === 'INVISIBLE' ? '' :
-    conversation.other.statusText || ({ ONLINE: 'Online', AWAY: 'Ausente', BUSY: 'Ocupado' }[conversation.other.presenceStatus] || '');
+  $('dm-typing').textContent = '';
+  renderHeader();
   $('dm-request-actions').classList.toggle('hidden', !conversation.incomingRequest);
   $('dm-compose').classList.toggle('hidden', conversation.incomingRequest || conversation.status === 'DECLINED');
   $('dm-options').classList.add('hidden'); $('dm-more').setAttribute('aria-expanded', 'false');
   for (const [key, labels] of Object.entries({ muted: ['Silenciar', 'Ativar som'], pinned: ['Fixar', 'Desafixar'], archived: ['Arquivar', 'Desarquivar'] })) {
     document.querySelector(`[data-setting="${key}"]`).textContent = labels[Number(Boolean(conversation.settings[key]))];
   }
+  $('dm-input').value = drafts.get(conversation.id) || ''; autoGrow();
+  messages.clear(); box().replaceChildren();
+  renderList();
   status(''); await directMedia.open(conversation); await loadMessages(true);
 }
 
-async function sendMessage(type, content = '', mediaId = null) {
-  if (!selected) return;
-  const result = await request(`/conversations/${selected.id}/messages`, { method: 'POST', body: JSON.stringify({ type, content, mediaId, replyToId }) });
-  renderMessage(result.message); $('dm-messages').scrollTop = $('dm-messages').scrollHeight; clearReply();
-  socket.emit('direct-typing', { conversationId: selected.id, typing: false });
-  loadConversations();
+/* ---------- Envio ---------- */
+function makeTemp(fields) {
+  return { clientKey: newKey(), conversationId: selected.id, senderId: currentUser.id,
+    sender: { id: currentUser.id, username: currentUser.username, avatar: currentUser.avatar },
+    type: 'TEXT', content: '', mediaId: null, replyToId: replyTo?.id || null, replyTo,
+    createdAt: new Date().toISOString(), reactions: [], pending: true, ...fields };
 }
-async function uploadFile(file, type) {
+function pushTemp(temp) {
+  appendMessage(temp); toBottom(); clearReply();
+  const conversation = conversations.find(item => item.id === temp.conversationId);
+  if (conversation) { conversation.lastMessage = temp; renderList(); }
+}
+async function deliver(temp) {
+  try {
+    if (temp.file && !temp.mediaId) {
+      const form = new FormData(); form.append('type', temp.type); form.append('file', temp.file, temp.fileName || 'arquivo');
+      const { asset } = await uploadWithProgress(`/conversations/${temp.conversationId}/media`, form, progress => {
+        temp.progress = progress;
+        const fill = elementFor(keyOf(temp))?.querySelector('.dm-progress > span');
+        if (fill) fill.style.width = `${Math.round(progress * 100)}%`;
+      });
+      temp.mediaId = asset.id;
+    }
+    const { message } = await request(`/conversations/${temp.conversationId}/messages`, { method: 'POST', body: JSON.stringify({
+      type: temp.type, content: temp.content, mediaId: temp.mediaId, replyToId: temp.replyToId, clientKey: temp.clientKey }) });
+    if (selected?.id === temp.conversationId) upsertMessage({ ...message, clientKey: temp.clientKey });
+    scheduleList();
+  } catch (error) {
+    Object.assign(temp, { pending: false, failed: true, uploading: false });
+    if (selected?.id === temp.conversationId) { redraw(temp); status(error.message); }
+  }
+}
+function send(fields) {
+  if (!selected) return;
+  const temp = makeTemp(fields);
+  pushTemp(temp);
+  return deliver(temp);
+}
+function retry(clientKey) {
+  const temp = messages.get(`tmp-${clientKey}`);
+  if (!temp?.failed) return;
+  Object.assign(temp, { failed: false, pending: true, uploading: Boolean(temp.file && !temp.mediaId), progress: 0 });
+  redraw(temp); status('');
+  deliver(temp);
+}
+function sendText() {
+  const input = $('dm-input'); const content = input.value.trim();
+  if (!selected || !content) return;
+  if (content.length > 2000) { status('A mensagem pode ter no máximo 2000 caracteres.'); return; }
+  input.value = ''; autoGrow(); drafts.delete(selected.id); saveDraft(); stopTyping();
+  send({ type: 'TEXT', content });
+}
+function sendFile(file, type) {
   if (!selected || !file) return;
-  const form = new FormData(); form.append('type', type); form.append('file', file);
-  const { asset } = await request(`/conversations/${selected.id}/media`, { method: 'POST', body: form });
-  await sendMessage(type, '', asset.id);
+  if (type === 'IMAGE' && !IMAGE_TYPES.includes(file.type)) { status('Envie imagens PNG, JPEG ou WEBP.'); return; }
+  if (type === 'IMAGE' && file.size > MAX_IMAGE_BYTES) { status('A imagem é grande demais.'); return; }
+  send({ type, file, fileName: file.name || (type === 'AUDIO' ? 'audio.webm' : 'imagem.png'),
+    localUrl: URL.createObjectURL(file), uploading: true, progress: 0 });
+}
+function sendFiles(files) {
+  const images = files.filter(file => IMAGE_TYPES.includes(file.type));
+  if (images.length < files.length) status('Somente imagens PNG, JPEG ou WEBP podem ser enviadas aqui.');
+  for (const file of images) sendFile(file, 'IMAGE');
 }
 
+/* ---------- Digitação ---------- */
+let typingActive = false;
+let lastTypingEmit = 0;
+function stopTyping() {
+  clearTimeout(typingTimer);
+  if (typingActive && selected) socket.emit('direct-typing', { conversationId: selected.id, typing: false });
+  typingActive = false;
+}
+function showTyping(text) {
+  $('dm-typing').textContent = text;
+  clearTimeout(typingClearTimer);
+  if (text) typingClearTimer = setTimeout(() => { $('dm-typing').textContent = ''; }, 6000);
+}
+
+/* ---------- Som de nova mensagem ---------- */
+const SOUND_KEY = 'purp-dm-sound';
+const soundOn = () => localStorage.getItem(SOUND_KEY) !== 'off';
+let audioContext = null;
+let lastSound = 0;
+function unlockAudio() {
+  try { audioContext ||= new (window.AudioContext || window.webkitAudioContext)(); if (audioContext.state === 'suspended') audioContext.resume(); }
+  catch { /* áudio indisponível */ }
+}
+['pointerdown', 'keydown', 'touchstart'].forEach(event => document.addEventListener(event, unlockAudio, { passive: true }));
+function playSound(force = false) {
+  if (!force && (!soundOn() || Date.now() - lastSound < 1500)) return;
+  lastSound = Date.now();
+  try {
+    unlockAudio();
+    const start = audioContext.currentTime + 0.01;
+    for (const [frequency, at] of [[988, 0], [1319, 0.1], [1760, 0.2]]) {
+      const oscillator = audioContext.createOscillator(); const gain = audioContext.createGain();
+      oscillator.type = 'triangle'; oscillator.frequency.value = frequency;
+      gain.gain.setValueAtTime(0.0001, start + at);
+      gain.gain.exponentialRampToValueAtTime(0.25, start + at + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + at + 0.3);
+      oscillator.connect(gain).connect(audioContext.destination);
+      oscillator.start(start + at); oscillator.stop(start + at + 0.33);
+    }
+  } catch { /* áudio indisponível */ }
+}
+
+/* ---------- Preferências e ações ---------- */
 async function loadSettings() {
   try {
+    $('dm-sound').checked = soundOn();
     const { settings } = await request('/settings');
     $('dm-privacy').value = settings.directPrivacy; $('dm-presence').value = settings.presenceStatus; $('dm-status-text').value = settings.statusText || '';
     const { users } = await request('/blocks'); $('dm-blocks').replaceChildren();
@@ -198,9 +464,10 @@ document.querySelectorAll('[data-tab]').forEach(button => button.addEventListene
 }));
 $('dm-list-more').addEventListener('click', () => loadConversations(true));
 $('dm-search').addEventListener('input', () => { clearTimeout($('dm-search').timer); $('dm-search').timer = setTimeout(loadConversations, 250); });
-$('dm-back').addEventListener('click', () => { shell.classList.remove('chat-open'); void directMedia.leave(); });
+$('dm-back').addEventListener('click', () => { saveDraft(); stopTyping(); shell.classList.remove('chat-open'); void directMedia.leave(); });
 $('dm-more').addEventListener('click', () => { const open = $('dm-options').classList.toggle('hidden') === false; $('dm-more').setAttribute('aria-expanded', String(open)); });
-$('dm-more-messages').addEventListener('click', () => loadMessages());
+$('dm-more-messages').addEventListener('click', loadOlder);
+box().addEventListener('scroll', () => { if (box().scrollTop < 80) loadOlder(); }, { passive: true });
 $('dm-search-messages').addEventListener('click', () => {
   if (!selected) return;
   $('dm-options').classList.add('hidden'); $('dm-more').setAttribute('aria-expanded', 'false');
@@ -212,26 +479,50 @@ $('dm-message-search').addEventListener('submit', async event => {
   currentSearchFilters = {};
   for (const [key, id] of [['author', 'dm-message-search-author'], ['type', 'dm-message-search-type']])
     if ($(id).value) currentSearchFilters[key] = $(id).value;
-  for (const [key, id, time] of [['from', 'dm-message-search-from', 'T00:00:00'], ['to', 'dm-message-search-to', 'T23:59:59.999']])
-    if ($(id).value) currentSearchFilters[key] = new Date(`${$(id).value}${time}`).toISOString();
-  await loadMessages(true); status('Resultados da busca nesta conversa.');
+  for (const [key, id, suffix] of [['from', 'dm-message-search-from', 'T00:00:00'], ['to', 'dm-message-search-to', 'T23:59:59.999']])
+    if ($(id).value) currentSearchFilters[key] = new Date(`${$(id).value}${suffix}`).toISOString();
+  before = null; await loadMessages(true); status('Resultados da busca nesta conversa.');
 });
 $('dm-message-search-clear').addEventListener('click', async () => {
   $('dm-message-search').reset(); currentSearch = ''; currentSearchFilters = {};
-  await loadMessages(true); status('Histórico completo.');
+  before = null; await loadMessages(true); status('Histórico completo.');
 });
 $('dm-reply-cancel').addEventListener('click', clearReply);
-$('dm-compose').addEventListener('submit', async event => { event.preventDefault(); const input = $('dm-input'); const content = input.value.trim(); if (!content) return;
-  try { await sendMessage('TEXT', content); input.value = ''; } catch (error) { status(error.message); } });
-$('dm-input').addEventListener('input', () => { if (!selected) return; socket.emit('direct-typing', { conversationId: selected.id, typing: true });
-  clearTimeout(typingTimer); typingTimer = setTimeout(() => socket.emit('direct-typing', { conversationId: selected.id, typing: false }), 1400); });
-$('dm-image').addEventListener('change', async event => { try { await uploadFile(event.target.files[0], 'IMAGE'); } catch (error) { status(error.message); } event.target.value = ''; });
+$('dm-compose').addEventListener('submit', event => { event.preventDefault(); sendText(); if (!isMobile()) $('dm-input').focus(); });
+$('dm-input').addEventListener('keydown', event => {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && !isMobile()) { event.preventDefault(); sendText(); }
+});
+$('dm-input').addEventListener('input', () => {
+  if (!selected) return;
+  autoGrow(); saveDraft();
+  if (!$('dm-input').value.trim()) { stopTyping(); return; }
+  // Renova o aviso a cada 3 s; quem recebe apaga sozinho após 6 s sem sinal.
+  if (!typingActive || Date.now() - lastTypingEmit > 3000) {
+    socket.emit('direct-typing', { conversationId: selected.id, typing: true }); typingActive = true; lastTypingEmit = Date.now();
+  }
+  clearTimeout(typingTimer); typingTimer = setTimeout(stopTyping, 2500);
+});
+$('dm-input').addEventListener('paste', event => {
+  const files = [...(event.clipboardData?.files || [])];
+  if (files.length) { event.preventDefault(); sendFiles(files); }
+});
+let dragDepth = 0;
+const hasFiles = event => [...(event.dataTransfer?.types || [])].includes('Files');
+$('dm-conversation').addEventListener('dragenter', event => { if (!hasFiles(event) || $('dm-compose').classList.contains('hidden')) return; dragDepth += 1; $('dm-drop').classList.remove('hidden'); });
+$('dm-conversation').addEventListener('dragleave', () => { dragDepth -= 1; if (dragDepth <= 0) { dragDepth = 0; $('dm-drop').classList.add('hidden'); } });
+$('dm-conversation').addEventListener('dragover', event => { if (hasFiles(event)) event.preventDefault(); });
+$('dm-conversation').addEventListener('drop', event => {
+  if (!hasFiles(event)) return;
+  event.preventDefault(); dragDepth = 0; $('dm-drop').classList.add('hidden');
+  if (!$('dm-compose').classList.contains('hidden')) sendFiles([...event.dataTransfer.files]);
+});
+$('dm-image').addEventListener('change', event => { sendFiles([...event.target.files]); event.target.value = ''; });
 $('dm-record').addEventListener('click', async () => {
   if (recorder) { recorder.stop(); return; }
   try { const stream = await navigator.mediaDevices.getUserMedia({ audio: true }); recordedChunks = [];
     recorder = new MediaRecorder(stream); recorder.addEventListener('dataavailable', event => { if (event.data.size) recordedChunks.push(event.data); });
-    recorder.addEventListener('stop', async () => { stream.getTracks().forEach(track => track.stop()); const blob = new Blob(recordedChunks, { type: recorder.mimeType }); recorder = null;
-      $('dm-record').textContent = '🎙'; try { await uploadFile(blob, 'AUDIO'); } catch (error) { status(error.message); } });
+    recorder.addEventListener('stop', () => { stream.getTracks().forEach(track => track.stop()); const blob = new Blob(recordedChunks, { type: recorder.mimeType }); recorder = null;
+      $('dm-record').textContent = '🎙'; sendFile(blob, 'AUDIO'); });
     recorder.start(); $('dm-record').textContent = '■'; setTimeout(() => { if (recorder?.state === 'recording') recorder.stop(); }, 120000);
   } catch (error) { status(error.message); }
 });
@@ -242,13 +533,16 @@ $('dm-sticker-open').addEventListener('click', async () => {
     for (const sticker of data.stickers) { const button = document.createElement('button'); button.type = 'button'; button.title = sticker.name;
       const image = document.createElement('img'); image.alt = sticker.name;
       fetch(`/api/chat/media/${encodeURIComponent(sticker.assetId)}`, { headers: { Authorization: `Bearer ${token}` } })
-        .then(response => response.blob()).then(blob => { image.src = URL.createObjectURL(blob); }).catch(() => {}); button.append(image);
-      button.addEventListener('click', async () => { try { await sendMessage('STICKER', '', sticker.assetId); $('dm-stickers').close(); } catch (error) { status(error.message, 'dm-sticker-status'); } }); $('dm-sticker-grid').append(button); }
+        .then(result => result.blob()).then(blob => { image.src = URL.createObjectURL(blob); }).catch(() => {}); button.append(image);
+      button.addEventListener('click', () => { $('dm-stickers').close(); send({ type: 'STICKER', mediaId: sticker.assetId, localUrl: image.src || null }); });
+      $('dm-sticker-grid').append(button); }
     if (!data.stickers.length) status('Nenhuma figurinha na sua biblioteca.', 'dm-sticker-status');
   } catch (error) { status(error.message, 'dm-sticker-status'); }
 });
 $('dm-settings-open').addEventListener('click', () => { $('dm-settings').showModal(); loadSettings(); });
 document.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => $(button.dataset.close).close()));
+$('dm-sound').addEventListener('change', () => { localStorage.setItem(SOUND_KEY, $('dm-sound').checked ? 'on' : 'off'); if ($('dm-sound').checked) playSound(true); });
+$('dm-sound-test').addEventListener('click', () => playSound(true));
 $('dm-settings-save').addEventListener('click', async () => { try { await request('/settings', { method: 'PATCH', body: JSON.stringify({ directPrivacy: $('dm-privacy').value,
   presenceStatus: $('dm-presence').value, statusText: $('dm-status-text').value }) }); status('Preferências salvas.', 'dm-settings-status'); } catch (error) { status(error.message, 'dm-settings-status'); } });
 document.querySelectorAll('[data-setting]').forEach(button => button.addEventListener('click', async () => {
@@ -275,21 +569,74 @@ $('dm-report-send').addEventListener('click', async () => {
   }) }); $('dm-report').close(); status('Denúncia registrada. Obrigado por avisar.'); }
   catch (error) { status(error.message, 'dm-report-status'); }
 });
-socket.on('direct-updated', loadConversations);
-socket.on('direct-message', message => { if (selected?.id === message.conversationId) { renderMessage(message); $('dm-messages').scrollTop = $('dm-messages').scrollHeight; }
-  loadConversations(); });
-socket.on('direct-deleted', payload => { if (selected?.id === payload.conversationId) loadMessages(true); loadConversations(); });
-socket.on('direct-reactions', payload => { if (selected?.id === payload.conversationId) loadMessages(true); });
-socket.on('direct-read', payload => { if (selected?.id === payload.conversationId) loadMessages(true); });
-socket.on('direct-delivered', () => { if (selected) loadMessages(true); });
-socket.on('direct-typing', payload => { if (selected?.id === payload.conversationId) { $('dm-typing').textContent = payload.typing ? `${selected.other.username} está digitando...` : ''; } });
+
+/* ---------- Tempo real ---------- */
+// Atualiza só o ✓ das minhas mensagens enviadas até "at", sem recarregar a conversa.
+function applyReceipt(conversationId, field, at) {
+  if (selected?.id !== conversationId) return;
+  const limit = new Date(at);
+  for (const message of messages.values()) {
+    if (message.pending || message.failed || message.senderId !== currentUser.id || message[field]) continue;
+    if (new Date(message.createdAt) > limit) continue;
+    message[field] = at; if (field === 'readAt' && !message.deliveredAt) message.deliveredAt = at;
+    const old = elementFor(message.id)?.querySelector('.dm-tick');
+    if (old) old.replaceWith(tickElement(message));
+  }
+}
+socket.on('connect', () => {
+  $('dm-offline').classList.add('hidden');
+  if (!connectedOnce) { connectedOnce = true; return; }
+  // Reconectou: busca o que pode ter chegado enquanto estava sem conexão.
+  loadConversations();
+  if (selected) loadMessages(true);
+});
+socket.on('disconnect', () => $('dm-offline').classList.remove('hidden'));
+socket.on('direct-updated', scheduleList);
+socket.on('direct-message', message => {
+  if (!currentUser) return;
+  const mine = message.senderId === currentUser.id;
+  const open = selected?.id === message.conversationId;
+  if (open) { upsertMessage(message); if (!mine) { showTyping(''); markRead(); } }
+  if (!mine) {
+    const conversation = conversations.find(item => item.id === message.conversationId);
+    const focused = viewing() && document.hasFocus();
+    if (!conversation?.settings?.muted && !(open && focused)) playSound();
+  }
+  scheduleList();
+});
+socket.on('direct-deleted', payload => {
+  const message = messages.get(payload.id);
+  if (selected?.id === payload.conversationId && message) { Object.assign(message, { deletedAt: new Date().toISOString(), content: '', mediaId: null }); redraw(message); }
+  scheduleList();
+});
+socket.on('direct-reactions', payload => {
+  const message = messages.get(payload.id);
+  if (selected?.id === payload.conversationId && message) { message.reactions = payload.reactions; redraw(message); }
+});
+socket.on('direct-read', payload => {
+  if (payload.readerId === currentUser?.id) { scheduleList(); return; }
+  applyReceipt(payload.conversationId, 'readAt', payload.readAt); scheduleList();
+});
+socket.on('direct-delivered', payload => {
+  if (payload?.conversationId) applyReceipt(payload.conversationId, 'deliveredAt', payload.deliveredAt);
+  scheduleList();
+});
+socket.on('direct-presence', payload => {
+  for (const conversation of conversations) if (conversation.other.id === payload.userId) Object.assign(conversation.other, payload);
+  if (selected?.other.id === payload.userId) { Object.assign(selected.other, payload); renderHeader(); }
+  renderList();
+});
+socket.on('direct-typing', payload => { if (selected?.id === payload.conversationId) showTyping(payload.typing ? `${selected.other.username} está digitando...` : ''); });
 socket.on('account-deleted', () => { localStorage.removeItem('authToken'); location.replace('/login.html'); });
 socket.on('connect_error', error => {
   if (error.data?.code === 'AUTH_INVALID') {
     localStorage.removeItem('authToken'); location.replace('/login.html'); return;
   }
-  status(error.message || 'Conexão temporariamente indisponível. Tente novamente.');
+  $('dm-offline').classList.remove('hidden');
 });
+document.addEventListener('visibilitychange', () => { if (viewing()) markRead(); else { saveDraft(); stopTyping(); } });
+setInterval(() => { if (selected && !selected.other.online) renderHeader(); }, 60000);
+
 try { const response = await fetch('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } }); const data = await response.json();
   if (!response.ok) throw new Error(data.message); currentUser = data.user;
   await loadConversations(); const params = new URLSearchParams(location.search);
@@ -298,7 +645,7 @@ try { const response = await fetch('/api/auth/me', { headers: { Authorization: `
     const result = await request(`/conversations/${encodeURIComponent(conversationId)}`);
     await openConversation(result.conversation);
     const messageId = params.get('message');
-    if (messageId) $('dm-messages').querySelector(`[data-id="${CSS.escape(messageId)}"]`)?.scrollIntoView({ block: 'center' });
+    if (messageId) elementFor(messageId)?.scrollIntoView({ block: 'center' });
   }
   const userId = params.get('user');
   if (userId) { const { conversation } = await request('/conversations', { method: 'POST', body: JSON.stringify({ userId }) });

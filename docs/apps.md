@@ -1,5 +1,13 @@
 # Aplicativos Purp
 
+## Beta 18: envio e recebimento de mensagens privadas (10/12/2026)
+
+As mensagens privadas seguem o esquema do Chat-Ruvolo: a mensagem aparece na hora com 🕓 e pode ser reenviada se falhar, sem duplicar (identificador `clientKey`). As confirmações ✓ enviada, ✓✓ entregue e ✓✓ azul lida são atualizadas sem recarregar a conversa. A leitura só é registrada com a conversa visível. A lista e o cabeçalho mostram online e "visto por último", ocultos para contas invisíveis. Também há rascunho por conversa, Enter para enviar, imagens por colar, arrastar ou seleção múltipla com barra de progresso, som de nova mensagem e ressincronização ao reconectar. A migração `20261210000000_direct_last_seen` precisa ser aplicada antes de iniciar o servidor novo.
+
+Android beta 18: 58279834 bytes, SHA-256 de8d79a4915cc90bd5881e80eb6b11eb3f7c841dafb5eb322fc76b248c30af95, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.11: 106457085 bytes, SHA-256 515e5ae6fdc56a86b015b750bcab81177fbeb2279bd9928e5ea7c3c532af31f1, sem assinatura de código. A compilação Android exige JDK 17 ou mais recente. Testes automatizados: 53 aprovados, 12 integrações opcionais ignoradas. A troca de mensagens entre duas contas em aparelhos reais ainda precisa de validação manual.
+
+Publicação: [beta 18](https://github.com/carlosalexandresoares/purp/releases/tag/v0.1.0-beta.18).
+
 ## Beta 16: chats privados por convite (01/11/2026)
 
 Crie um chat privado no formul?rio de salas. Ele mant?m mensagens, voz, eventos, enquetes e transmiss?o da sala normal. Apenas participantes veem o chat; um link de convite permite entrar. Participantes podem copiar o link ou convidar pelo nome de usu?rio. Criador e coadministradores podem renovar o link; remover algu?m tamb?m invalida o link anterior.

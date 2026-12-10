@@ -23,6 +23,7 @@ const directRoutes = require('./routes/directRoutes');
 const siteAdminRoutes = require('./routes/siteAdminRoutes');
 const chatMedia = require('./services/chatMedia');
 const direct = require('./services/direct');
+const directPresence = require('./services/directPresence');
 const { loadSocketUser } = require('./services/socketUser');
 const notificationRoutes = require('./routes/notificationRoutes');
 const downloads = require('./routes/downloadRoutes');
@@ -629,6 +630,7 @@ io.on("connection", (socket) => {
   voice.attach(socket);
   directMedia.attach(socket);
   socket.join(`user:${socket.user.id}`);
+  directPresence.attach(io, socket);
   socket.on('direct-typing', async ({ conversationId, typing } = {}) => {
     if (typeof conversationId !== 'string' || conversationId.length > 60 || typeof typing !== 'boolean') return;
     try {
