@@ -1,5 +1,13 @@
 # Aplicativos Purp
 
+## Beta 20: foto do avatar dentro da moldura (10/12/2026)
+
+Na lista de conversas privadas, fotos de perfil em retrato não escapam mais do círculo do avatar: a imagem ocupa exatamente a moldura de 42 px e a bolinha de online continua visível.
+
+Android beta 20: 58287449 bytes, SHA-256 6c46a62044d016c1021b2933118ceb2e4fd468fd925443487d44d5556324fc60, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.13: 106463632 bytes, SHA-256 057a3c8f9a79086104c47548878682d07586e69153a2422618ce894e017084b8, sem assinatura de código.
+
+Publicação: [beta 20](https://github.com/carlosalexandresoares/purp/releases/tag/v0.1.0-beta.20).
+
 ## Beta 19: envio e recebimento nos chats de grupo (10/12/2026)
 
 A Sala Geral e as salas criadas pelos usuários passam a usar o mesmo esquema das mensagens privadas: a mensagem aparece na hora com 🕓, é confirmada pelo servidor sem duplicar (`clientKey`) e pode ser reenviada ou descartada se falhar. Nos grupos, ✓ indica enviada, ✓✓ lida por alguém e ✓✓ azul lida por todos; ao passar o mouse aparece "Lida por N de M". Não existe "entregue" por participante nos grupos. Também há "fulano está digitando…" (oculto para contas invisíveis), envio de imagens por botão, colar ou arrastar com barra de progresso, visualizador de imagem, rascunho por sala, som de nova mensagem com botão para desligar e aviso de conexão perdida com ressincronização. A marca de leitura nunca fica antes da última mensagem, o que corrige leituras perdidas por diferença de relógio também nas mensagens privadas. A migração `20261210120000_room_chat_receipts` precisa ser aplicada antes de iniciar o servidor novo.
