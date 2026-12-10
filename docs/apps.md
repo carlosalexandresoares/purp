@@ -8,6 +8,8 @@ Android beta 20: 58287449 bytes, SHA-256 6c46a62044d016c1021b2933118ceb2e4fd468f
 
 Publicação: [beta 20](https://github.com/carlosalexandresoares/purp/releases/tag/v0.1.0-beta.20).
 
+**Atualizador Android:** os APKs instalados só aceitam URLs `https://github.com/carlosalexandresoares/chat-amino-2/releases/download/<tag>/Purp-Android-teste.apk` (verificação em `PurpUpdatePlugin.java`). Desde a beta 18 o manifesto apontava para o nome novo do repositório (`purp`) e o app recusava com "Pacote de atualização inválido". O `downloadUrl` de `src/config/androidRelease.json` deve continuar usando `chat-amino-2`; o GitHub redireciona para `purp` e o app segue o redirecionamento HTTPS antes de conferir o SHA-256.
+
 ## Beta 19: envio e recebimento nos chats de grupo (10/12/2026)
 
 A Sala Geral e as salas criadas pelos usuários passam a usar o mesmo esquema das mensagens privadas: a mensagem aparece na hora com 🕓, é confirmada pelo servidor sem duplicar (`clientKey`) e pode ser reenviada ou descartada se falhar. Nos grupos, ✓ indica enviada, ✓✓ lida por alguém e ✓✓ azul lida por todos; ao passar o mouse aparece "Lida por N de M". Não existe "entregue" por participante nos grupos. Também há "fulano está digitando…" (oculto para contas invisíveis), envio de imagens por botão, colar ou arrastar com barra de progresso, visualizador de imagem, rascunho por sala, som de nova mensagem com botão para desligar e aviso de conexão perdida com ressincronização. A marca de leitura nunca fica antes da última mensagem, o que corrige leituras perdidas por diferença de relógio também nas mensagens privadas. A migração `20261210120000_room_chat_receipts` precisa ser aplicada antes de iniciar o servidor novo.
