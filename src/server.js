@@ -1770,6 +1770,15 @@ const PORT =
   process.env.PORT || 3000;
 
 async function startServer() {
+  // O Render precisa receber uma resposta HTTP enquanto o banco inicializa.
+  // Se o PostgreSQL estiver indisponível no cold start, esperar aqui antes de
+  // listen() deixa até a página estática e o health check presos no loading.
+  server.listen(PORT, '0.0.0.0', () => console.log(`Servidor rodando na porta ${PORT}`));
+
+  void initializeDatabaseState();
+}
+
+async function initializeDatabaseState() {
   try {
     await prisma.chatMention.count();
   } catch (error) {
@@ -1783,6 +1792,5 @@ async function startServer() {
     const orphaned = await prisma.liveSession.findMany({ where: { status: 'ACTIVE' }, select: { roomId: true } });
     for (const live of orphaned) await endLiveSession(live.roomId);
   } catch (error) { console.error('Erro ao encerrar projeções interrompidas:', error); }
-  server.listen(PORT, '0.0.0.0', () => console.log(`🔥 Servidor rodando na porta ${PORT}`));
 }
 startServer();
