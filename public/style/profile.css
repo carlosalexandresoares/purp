@@ -21,7 +21,7 @@ button { cursor: pointer; }
 .profile-nav span { color: #fff; font-size: 11px; font-weight: 900; letter-spacing: 1.6px; }
 .profile-nav .profile-nav-icon { font-size: 17px; letter-spacing: 0; }
 .profile-nav .profile-admin-icon { display: none; }
-.profile-banner { position: relative; width: 100%; height: 245px; background: radial-gradient(circle at 70% 30%,#aa6be5,#513586 52%,#252448); background-position: center; background-size: cover; }
+.profile-banner { position: relative; width: 100%; height: 245px; background: radial-gradient(circle at 70% 30%,#aa6be5,#513586 52%,#252448); background-position: center; background-size: cover; background-repeat: no-repeat; }
 .profile-banner::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg,transparent 53%,rgba(23,30,49,.44)); pointer-events: none; }
 .profile-content { padding: 0 42px 42px; text-align: center; }
 .profile-avatar { position: relative; z-index: 2; display: grid; place-items: center; width: 132px; height: 132px; margin: -66px auto 17px; overflow: hidden; border: 6px solid #171e31; border-radius: 50%; background: linear-gradient(140deg,#a582e8,#5841a9); color: #fff; font-size: 48px; font-weight: 900; box-shadow: 0 10px 30px rgba(0,0,0,.32); }
