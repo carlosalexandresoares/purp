@@ -6,7 +6,7 @@ Crie um chat privado no formul?rio de salas. Ele mant?m mensagens, voz, eventos,
 
 Android beta 16: 58272954 bytes, SHA-256 8a5675c81ca9871e48f62c7a4eddfb5eb1b377c512c86eedce6ab1c8c2b53dcd. Windows 0.1.9: 106452050 bytes, SHA-256 9933b7ca97720f37e24663e765f76051f83ba12e26bd18fbe57ec3558ccf975d. O APK usa a mesma assinatura debug das betas anteriores; o instalador Windows n?o tem assinatura de c?digo. Testes automatizados: 47 aprovados, 12 ignorados. A abertura por convite em dois dispositivos reais ainda precisa de valida??o manual.
 
-Publica??o: [beta 16](https://github.com/carlosalexandresoares/chat-amino-2/releases/tag/v0.1.0-beta.16). Os manifestos e links de download apontam para os dois arquivos desta vers?o.
+Publica??o: [beta 16](https://github.com/carlosalexandresoares/purp/releases/tag/v0.1.0-beta.16). Os manifestos e links de download apontam para os dois arquivos desta vers?o.
 
 ## Beta 15: assistir juntos na conversa privada (01/11/2026)
 
@@ -14,7 +14,7 @@ Android beta 15 e Windows 0.1.8 adicionam o painel **Assistir juntos** em conver
 
 Arquivos: `mobile/android/app/build/outputs/apk/debug/app-debug.apk` (58.270.338 bytes; SHA-256 `7ab0a5669f0743eae76199e66a5f23951de3bd99faa1f5bf9160aa6937eb95c6`) e `desktop/dist/Purp Setup 0.1.8.exe` (106.450.023 bytes; SHA-256 `8196b461f9a725eb7d953b85322afa1aec01603d59eab267be481c4b2272d7c7`). O APK mant?m a assinatura `8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65`. O instalador Windows n?o tem assinatura de c?digo. `npm test`: 46 aprovados, 0 falhas, 12 integra??es opcionais ignoradas. A captura Android e a reprodu??o conjunta ainda precisam de valida??o em dois dispositivos reais.
 
-Publica??o: [beta 15](https://github.com/carlosalexandresoares/chat-amino-2/releases/tag/v0.1.0-beta.15). Os manifestos de atualiza??o e os links da p?gina de downloads apontam para os dois arquivos desta vers?o.
+Publica??o: [beta 15](https://github.com/carlosalexandresoares/purp/releases/tag/v0.1.0-beta.15). Os manifestos de atualiza??o e os links da p?gina de downloads apontam para os dois arquivos desta vers?o.
 
 ## Beta 14: atualizações do perfil e chat privado (27/10/2026)
 
@@ -22,7 +22,7 @@ Android beta 14 e Windows 0.1.7 incluem a edição do nome do perfil e o novo vi
 
 Arquivos: `mobile/android/app/build/outputs/apk/debug/app-debug.apk` (58.264.080 bytes; SHA-256 `bfd188b6b85c6748bdab1fd4583c4318eab1405abeb1d6cf0f118524d8e44d2a`) e `desktop/dist/Purp Setup 0.1.7.exe` (106.445.026 bytes; SHA-256 `9966db5671065638e5d99698c8433026610c2db5012b31d8773d3daa633eed71`). A assinatura Android continua `8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65`. O instalador Windows não é assinado. `npm test`: 44 aprovados, 0 falhas, 12 integrações opcionais ignoradas. A compilação Android, a criação do instalador e o smoke do Windows passaram. A instalação Android em aparelho real permanece sem teste neste ambiente.
 
-Publicação: [beta 14](https://github.com/carlosalexandresoares/chat-amino-2/releases/tag/v0.1.0-beta.14). Os dois arquivos da versão são usados pelos links da página de downloads. O servidor deve carregar os manifestos novos antes de oferecer a atualização dentro dos aplicativos.
+Publicação: [beta 14](https://github.com/carlosalexandresoares/purp/releases/tag/v0.1.0-beta.14). Os dois arquivos da versão são usados pelos links da página de downloads. O servidor deve carregar os manifestos novos antes de oferecer a atualização dentro dos aplicativos.
 
 ## Beta 13: áudio do compartilhamento de tela (27/10/2026)
 
@@ -195,7 +195,7 @@ Em Xcode, configure a equipe de assinatura, a capacidade **Push Notifications** 
 
 ### Validação da base iOS
 
-`npm --prefix mobile run build:web` e `npx cap sync ios` concluíram no Windows em 27/10/2026. O workflow manual `.github/workflows/ios-build.yml` [compilou com sucesso](https://github.com/carlosalexandresoares/chat-amino-2/actions/runs/40500315796) o app para o simulador em um runner macOS, sem assinatura. Esse build verifica a estrutura do projeto e as dependências Capacitor, mas não testa login, chamadas, recepção de vídeo nem transmissão de tela em iPhone.
+`npm --prefix mobile run build:web` e `npx cap sync ios` concluíram no Windows em 27/10/2026. O workflow manual `.github/workflows/ios-build.yml` [compilou com sucesso](https://github.com/carlosalexandresoares/purp/actions/runs/40500315796) o app para o simulador em um runner macOS, sem assinatura. Esse build verifica a estrutura do projeto e as dependências Capacitor, mas não testa login, chamadas, recepção de vídeo nem transmissão de tela em iPhone.
 
 O projeto mantém iOS 15 como versão mínima. A amostra atual da Apple para captura da tela inteira com ScreenCaptureKit exige iOS 27; adotá-la como única implementação excluiria os iPhones com versões anteriores. Para iOS 15–26, a rota de captura fora do Purp exige uma extensão Broadcast Upload com ReplayKit, uma conexão WebRTC que sobreviva à suspensão do app principal e sinalização autenticada dentro da sala de voz. Isso requer implementação e teste em Xcode e em iPhone antes de disponibilizar o botão de transmissão. A interface iOS não deve oferecer um controle que apenas abra um seletor sem enviar vídeo.
 
@@ -222,7 +222,7 @@ A migração `prisma/migrations/20261025000000_native_push_devices` adiciona som
 
 ## Página de downloads do site
 
-A página pública `/downloads.html` mostra Android, Windows e iPhone. No servidor local, Android e Windows servem os builds presentes. No site hospedado, Android beta 12 e Windows 0.1.5 usam os arquivos da [versão experimental](https://github.com/carlosalexandresoares/chat-amino-2/releases/tag/v0.1.0-beta.12). Os arquivos de build não entram no Git nem são enviados ao Render. O manifesto do atualizador automático Android continua na beta 8 até o teste em aparelho real. As variáveis `PURP_ANDROID_DOWNLOAD_URL` e `PURP_WINDOWS_DOWNLOAD_URL` permitem trocar os links por outras URLs HTTPS no futuro. iPhone permanece marcado como **Em breve** até existir uma versão iOS assinada e distribuível. Ao atualizar o código do servidor, reinicie o processo Node para carregar a rota nova.
+A página pública `/downloads.html` mostra Android, Windows e iPhone. No servidor local, Android e Windows servem os builds presentes. No site hospedado, Android beta 12 e Windows 0.1.5 usam os arquivos da [versão experimental](https://github.com/carlosalexandresoares/purp/releases/tag/v0.1.0-beta.12). Os arquivos de build não entram no Git nem são enviados ao Render. O manifesto do atualizador automático Android continua na beta 8 até o teste em aparelho real. As variáveis `PURP_ANDROID_DOWNLOAD_URL` e `PURP_WINDOWS_DOWNLOAD_URL` permitem trocar os links por outras URLs HTTPS no futuro. iPhone permanece marcado como **Em breve** até existir uma versão iOS assinada e distribuível. Ao atualizar o código do servidor, reinicie o processo Node para carregar a rota nova.
 
 Na beta 5, Fixadas, Enquetes, Busca e Voz da comunidade ficam no menu de três pontos do chat em telas de celular. O painel de live permanece visível. O campo de mensagem e a navegação inferior foram ajustados para ocupar melhor a tela.
 
