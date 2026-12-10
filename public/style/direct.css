@@ -46,7 +46,7 @@ html, body { overflow: hidden; }
 .dm-progress{height:4px;margin-top:6px;border-radius:3px;background:#0003;overflow:hidden}
 .dm-progress>span{display:block;height:100%;background:#fff;transition:width .15s}
 .dm-quote{display:block;padding:3px 6px;border-left:3px solid currentColor;opacity:.8;cursor:pointer}
-.dm-row-avatar{position:relative;overflow:visible}.dm-row-avatar img{border-radius:50%}
+.dm-row-avatar{position:relative;overflow:visible}.dm-row-avatar img{position:absolute;inset:0;border-radius:50%}
 .dm-online-dot{position:absolute;right:0;bottom:0;width:11px;height:11px;border:2px solid #1b2235;border-radius:50%;background:#35c46a}
 .dm-conversation{position:relative}
 .dm-offline{flex:none;padding:6px 12px;background:#b5462f;color:#fff;font-size:12px;text-align:center}
