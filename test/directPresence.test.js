@@ -53,6 +53,7 @@ test('entrega avisa cada remetente com a marca de tempo da conversa', async () =
   const db = { directMessage: {
     findMany: async () => [{ conversationId: 'c1', senderId: 'bia' }, { conversationId: 'c2', senderId: 'caio' }],
     updateMany: async args => { updated = args; return { count: 3 }; },
+    aggregate: async () => ({ _max: { createdAt: new Date('2026-12-10T11:59:00Z') } }),
   } };
   assert.equal(await presence.markDelivered(io, 'ana', db, now), 3);
   assert.deepEqual(updated.where.senderId, { not: 'ana' });
@@ -68,7 +69,8 @@ test('leitura só emite recibo quando havia mensagens não lidas', async () => {
   const now = new Date('2026-12-10T12:00:00Z');
   const conversation = { id: 'c1', userAId: 'ana', userBId: 'bia' };
   const calls = [];
-  const db = count => ({ directMessage: { updateMany: async args => { calls.push(args); return { count: args.data.readAt ? count : 0 }; } } });
+  const db = count => ({ directMessage: { findFirst: async () => null,
+    updateMany: async args => { calls.push(args); return { count: args.data.readAt ? count : 0 }; } } });
   const quiet = fakeIo();
   assert.equal(await presence.markRead(quiet, conversation, 'ana', db(0), now), 0);
   assert.equal(quiet.emitted.length, 0);
@@ -99,4 +101,23 @@ test('última conexão encerrada grava visto por último e avisa os contatos', a
   await new Promise(resolve => setTimeout(resolve, 10));
   assert.ok(seenUpdate.data.lastSeenAt instanceof Date);
   assert.equal(io.emitted.at(-1).payload.online, false);
+});
+
+test('recibos nunca ficam antes da mensagem mais nova quando o relógio do banco está adiantado', async () => {
+  const now = new Date('2026-12-10T12:00:00.000Z');
+  const ahead = new Date('2026-12-10T12:00:00.250Z');
+  const conversation = { id: 'c1', userAId: 'ana', userBId: 'bia' };
+  const updates = [];
+  const io = fakeIo();
+  const db = { directMessage: { findFirst: async () => ({ createdAt: ahead }),
+    updateMany: async args => { updates.push(args); return { count: 1 }; } } };
+  await presence.markRead(io, conversation, 'ana', db, now);
+  assert.deepEqual(updates[0].where.createdAt, { lte: ahead });
+  assert.equal(io.emitted[0].payload.readAt, ahead.toISOString());
+  const deliveredIo = fakeIo(); let delivered;
+  const deliveredDb = { directMessage: { findMany: async () => [{ conversationId: 'c1', senderId: 'bia' }],
+    aggregate: async () => ({ _max: { createdAt: ahead } }), updateMany: async args => { delivered = args; return { count: 1 }; } } };
+  await presence.markDelivered(deliveredIo, 'ana', deliveredDb, now);
+  assert.deepEqual(delivered.data, { deliveredAt: ahead });
+  assert.equal(deliveredIo.emitted[0].payload.deliveredAt, ahead.toISOString());
 });

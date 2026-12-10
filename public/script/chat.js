@@ -1,6 +1,7 @@
 import state from "./state.js";
 import dom from "./dom.js";
-import { initializeRichChat, enhanceMessage, replyToId, clearReply, navigateTo } from './chat-rich.js?v=10';
+import { initializeRichChat, enhanceMessage, navigateTo } from './chat-rich.js?v=11';
+import { initializeLiveChat, sendText, decorate, place, forget, afterHistory } from './chat-live.js?v=1';
 
 /*
   Fila das notificações de XP.
@@ -326,40 +327,28 @@ function updateCurrentUserMessageLevels(
   );
 }
 
+// Sem conexão a mensagem fica pendente (🕓) e é enviada ou marcada para reenvio.
 function sendMessage() {
-  const text =
-    dom.input.value.trim();
-
-  if (
-    !text ||
-    !state.socket.connected
-  ) {
-    return;
-  }
-
-  state.socket.emit(
-    "chat-message",
-    {
-      roomId: state.roomId,
-      message: text,
-      clientKey: crypto.randomUUID(),
-      replyToId: replyToId(),
-    }
-  );
-
+  const text = dom.input.value.trim();
+  if (!text) return;
+  if (text.length > 1000) { alert("A mensagem pode ter no máximo 1000 caracteres."); return; }
   dom.input.value = "";
-  clearReply();
+  sendText(text);
   dom.input.focus();
 }
 
 function addMessage(messageData, { prepend = false } = {}) {
   if (
     !messageData?.user ||
-    (!messageData?.message && !['AUDIO', 'STICKER'].includes(messageData?.type))
+    (!messageData?.message && !['AUDIO', 'STICKER', 'IMAGE'].includes(messageData?.type))
   ) {
     return;
   }
-  if ([...dom.messages.querySelectorAll('.message')].some(element => element.dataset.messageId === messageData.id)) return;
+  const pendingCopy = messageData.pending || messageData.failed;
+  if (!pendingCopy && [...dom.messages.querySelectorAll('.message')].some(element => element.dataset.messageId === messageData.id)) {
+    forget(messageData);
+    return;
+  }
 
   const isCurrentUser =
     state.currentUser &&
@@ -515,8 +504,10 @@ function addMessage(messageData, { prepend = false } = {}) {
     textElement
   );
 
-  enhanceMessage(messageElement, messageData, headerElement, textElement);
+  if (!pendingCopy) enhanceMessage(messageElement, messageData, headerElement, textElement);
+  decorate(messageElement, messageData, pendingCopy ? textElement : null);
 
+  if (place(messageElement, messageData, prepend)) return;
   if (prepend) dom.messages.prepend(messageElement);
   else dom.messages.appendChild(messageElement);
 
@@ -529,6 +520,7 @@ export function initializeChat() {
   */
   getNotificationContainer();
   initializeRichChat(addMessage);
+  initializeLiveChat(addMessage);
 
   dom.chatForm.addEventListener(
     "submit",
@@ -547,7 +539,8 @@ export function initializeChat() {
 
       dom.messages.innerHTML = "";
 
-      history.forEach(addMessage);
+      history.forEach(message => addMessage(message));
+      afterHistory(history);
       const messageId = new URLSearchParams(location.search).get('mensagem');
       if (messageId && state.roomId) void navigateTo(messageId);
     }

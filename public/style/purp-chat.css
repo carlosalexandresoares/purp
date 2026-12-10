@@ -348,3 +348,23 @@ html[data-theme="light"] .app-screen .sticker-panel { border-color: #bc8cdd; bac
   .app-screen .message,
   .app-screen .live-indicator.active { animation: none; }
 }
+
+/* Envio e recebimento em tempo real nas salas */
+.message-tick{margin-left:6px;font-size:11px;letter-spacing:-2px;white-space:nowrap;opacity:.75}
+.message-tick.read-some{opacity:1}
+.message-tick.read-all{opacity:1;color:#4aa3ff;font-weight:900}
+.message-tick.failed{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;background:#d6344f;color:#fff;letter-spacing:0;font-weight:900;opacity:1}
+.message.pending{opacity:.72}
+.message.failed{outline:2px solid #d6344f;outline-offset:2px}
+.message-retry{display:flex;gap:6px;margin-top:6px}
+.message-retry button{padding:3px 8px;border:0;border-radius:6px;background:#d6344f;color:#fff;font-size:11px;cursor:pointer}
+.message-retry button+button{background:#0004}
+.message-image{display:block;max-width:min(260px,100%);max-height:260px;margin-top:6px;border-radius:10px;object-fit:cover;cursor:zoom-in}
+.chat-progress{height:4px;margin-top:6px;border-radius:3px;background:#0003;overflow:hidden}
+.chat-progress>span{display:block;height:100%;background:#fff;transition:width .15s}
+.chat-typing{flex:none;min-height:0;margin:0;padding:0 14px;color:#cbbcff;font-size:12px;font-style:italic}
+.chat-typing:empty{display:none}
+.chat-offline{flex:none;padding:6px 12px;background:#b5462f;color:#fff;font-size:12px;text-align:center}
+.messages.drop-active{outline:3px dashed #bea1ff;outline-offset:-6px}
+.image-viewer{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:16px;background:#050816ee;cursor:zoom-out}
+.image-viewer img{max-width:100%;max-height:100%;border-radius:8px}

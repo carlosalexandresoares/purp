@@ -42,6 +42,9 @@ async function api(path, options = {}) {
   return data;
 }
 
+// Usa a prévia local de uma imagem recém-enviada, evitando baixá-la de novo.
+export function seedMediaUrl(id, url) { if (id && url && !mediaUrls.has(id)) mediaUrls.set(id, Promise.resolve(url)); }
+
 async function assetUrl(id) {
   if (!mediaUrls.has(id)) mediaUrls.set(id, (async () => {
     const response = await fetch(`/api/chat/media/${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${state.token}` } });
@@ -55,7 +58,7 @@ const lazyMedia = new IntersectionObserver(entries => {
   for (const entry of entries) if (entry.isIntersecting) {
     lazyMedia.unobserve(entry.target);
     const id = entry.target.dataset.mediaId;
-    if (entry.target.tagName === 'IMG') assetUrl(id).then(url => { entry.target.src = url; }).catch(() => { entry.target.alt = 'Figurinha indisponível'; });
+    if (entry.target.tagName === 'IMG') assetUrl(id).then(url => { entry.target.src = url; }).catch(() => { entry.target.alt = entry.target.classList.contains('message-image') ? 'Imagem indisponível' : 'Figurinha indisponível'; });
   }
 }, { rootMargin: '250px' });
 
@@ -66,7 +69,7 @@ function formatTime(seconds) {
 
 function startReply(data) {
   reply = data;
-  $('reply-composer-text').textContent = `Respondendo a ${data.user.username}: ${data.type === 'AUDIO' ? 'Áudio' : data.type === 'STICKER' ? 'Figurinha' : data.message.slice(0, 100)}`;
+  $('reply-composer-text').textContent = `Respondendo a ${data.user.username}: ${data.type === 'AUDIO' ? 'Áudio' : data.type === 'STICKER' ? 'Figurinha' : data.type === 'IMAGE' ? 'Imagem' : data.message.slice(0, 100)}`;
   $('reply-composer').classList.remove('hidden');
   dom.input.focus();
 }
@@ -279,6 +282,11 @@ export function enhanceMessage(element, data, header, content) {
     const img = document.createElement('img'); img.className = 'message-sticker'; img.alt = 'Figurinha'; img.dataset.mediaId = data.mediaId;
     content.replaceWith(img); lazyMedia.observe(img); element.classList.add('sticker-message');
   }
+  else if (data.type === 'IMAGE' && data.mediaId) {
+    const img = document.createElement('img'); img.className = 'message-image'; img.alt = 'Imagem enviada'; img.dataset.mediaId = data.mediaId;
+    img.addEventListener('click', () => openImage(img));
+    content.replaceWith(img); lazyMedia.observe(img); element.classList.add('image-message');
+  }
   if (data.replyTo) {
     const quote = document.createElement('button'); quote.type = 'button'; quote.className = 'message-reply';
     const name = document.createElement('strong'); name.textContent = data.replyTo.user || 'Mensagem anterior';
@@ -301,6 +309,17 @@ export function enhanceMessage(element, data, header, content) {
   }, { passive: true });
   for (const type of ['touchend', 'touchcancel', 'touchmove']) element.addEventListener(type, () => clearTimeout(hold), { passive: true });
   updateReactions(element, data.reactions);
+}
+
+// Abre a imagem em tela cheia; toque ou Esc para fechar.
+function openImage(img) {
+  if (!img.src) return;
+  const viewer = document.createElement('div'); viewer.className = 'image-viewer'; viewer.setAttribute('role', 'dialog'); viewer.setAttribute('aria-label', 'Imagem ampliada');
+  const full = document.createElement('img'); full.src = img.src; full.alt = img.alt; viewer.append(full);
+  const close = () => { viewer.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = event => { if (event.key === 'Escape') close(); };
+  viewer.addEventListener('click', close); document.addEventListener('keydown', onKey);
+  document.body.append(viewer);
 }
 
 function resetRecorder() {
@@ -496,7 +515,7 @@ export function initializeRichChat(addMessage) {
   state.socket.on('chat-message-deleted', ({ id }) => {
     const element = [...dom.messages.querySelectorAll('.message')].find(item => item.dataset.messageId === id);
     if (element) {
-      element.querySelector('.message-audio, .message-sticker, .message-text')?.replaceWith(Object.assign(document.createElement('div'), { className: 'message-text', textContent: 'Mensagem indisponível' }));
+      element.querySelector('.message-audio, .message-sticker, .message-image, .message-text')?.replaceWith(Object.assign(document.createElement('div'), { className: 'message-text', textContent: 'Mensagem indisponível' }));
       element.querySelector('.message-actions')?.remove();
       element.classList.add('deleted-message');
     }

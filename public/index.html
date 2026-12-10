@@ -25,13 +25,13 @@
 
   <script
     type="module"
-    src="script/script.js?v=44"
+    src="script/script.js?v=45"
   ></script>
   <link rel="icon" type="image/png" href="/image/purp-mascot.png">
   <meta name="theme-color" content="#0B0716">
   <meta name="description" content="Purp: comunidades, conversas, publicações, eventos e projeções.">
   <link rel="stylesheet" href="/style/purpverse.css?v=5">
-  <link rel="stylesheet" href="/style/purp-chat.css?v=4">
+  <link rel="stylesheet" href="/style/purp-chat.css?v=5">
   <script src="/script/purpverse-shell.js?v=3"></script>
   <script src="/script/purpverse-home.js?v=4" defer></script>
 </head>
@@ -152,6 +152,7 @@
         <a href="/perfil.html" class="manage-room-button">Meu perfil</a>
         <a href="/admin.html" class="manage-room-button site-admin-link hidden">Administração</a>
         <button type="button" id="wallpaper-open" class="manage-room-button" aria-label="Personalizar fundo do chat">▦ Fundo</button>
+        <button type="button" id="chat-sound-toggle" class="manage-room-button">🔔 Som: ligado</button>
         <button type="button" id="manage-room" class="manage-room-button hidden">⚙ Gerenciar chat</button>
         <button type="button" id="room-invite-open" class="manage-room-button hidden">🔗 Convidar</button>
         <button type="button" class="manage-room-button" data-report-room>Denunciar comunidade</button>
@@ -168,6 +169,7 @@
           <div class="room-options-divider" role="separator"></div>
           <a href="/notifications.html" class="notification-link" role="menuitem">🔔 Notificações <span class="notification-badge hidden">0</span></a>
           <button type="button" data-room-action="wallpaper-open" role="menuitem">Personalizar fundo</button>
+          <button type="button" data-room-action="chat-sound-toggle" role="menuitem">🔔 Som: ligado</button>
           <button type="button" data-room-action="manage-room" class="hidden" role="menuitem">Gerenciar chat</button>
           <button type="button" data-room-action="room-invite-open" class="hidden" role="menuitem">Convidar pessoa</button>
           <button type="button" data-report-room role="menuitem">Denunciar comunidade</button>
@@ -226,7 +228,7 @@
           <div id="community-tool-panel" class="community-tool-panel hidden">
             <section id="community-pins" class="community-tool-section hidden"><h2>Mensagens fixadas</h2><div id="community-pin-list"></div><p id="community-pin-status" role="status"></p></section>
             <section id="community-polls" class="community-tool-section hidden"><h2>Enquetes</h2><form id="poll-create-form" class="poll-create-form"><label>Pergunta<input id="poll-question" maxlength="240" required placeholder="O que a comunidade acha?"></label><label>Opções, uma por linha<textarea id="poll-options" rows="3" placeholder="Opção 1&#10;Opção 2" required></textarea></label><label>Encerrar em<input id="poll-closes-at" type="datetime-local" required></label><label><input id="poll-multiple" type="checkbox"> Permitir várias escolhas</label><label><input id="poll-change" type="checkbox" checked> Permitir alterar voto</label><button type="submit">Criar enquete</button></form><p id="community-poll-status" role="status"></p><div id="community-poll-list"></div><button id="community-poll-more" type="button" class="hidden">Carregar mais enquetes</button></section>
-            <section id="community-search" class="community-tool-section hidden"><h2>Buscar no histórico</h2><form id="community-search-form" role="search"><input id="community-search-query" type="search" placeholder="Palavra-chave" aria-label="Palavra-chave"><input id="community-search-author" type="search" placeholder="Autor" aria-label="Autor"><select id="community-search-type" aria-label="Tipo"><option value="">Todos os tipos</option><option value="TEXT">Texto</option><option value="AUDIO">Áudio</option><option value="STICKER">Figurinha</option></select><label>De<input id="community-search-from" type="date"></label><label>Até<input id="community-search-to" type="date"></label><button type="submit">Buscar</button></form><p id="community-search-status" role="status"></p><div id="community-search-results"></div><button id="community-search-more" type="button" class="hidden">Carregar mais resultados</button></section>
+            <section id="community-search" class="community-tool-section hidden"><h2>Buscar no histórico</h2><form id="community-search-form" role="search"><input id="community-search-query" type="search" placeholder="Palavra-chave" aria-label="Palavra-chave"><input id="community-search-author" type="search" placeholder="Autor" aria-label="Autor"><select id="community-search-type" aria-label="Tipo"><option value="">Todos os tipos</option><option value="TEXT">Texto</option><option value="AUDIO">Áudio</option><option value="STICKER">Figurinha</option><option value="IMAGE">Imagem</option></select><label>De<input id="community-search-from" type="date"></label><label>Até<input id="community-search-to" type="date"></label><button type="submit">Buscar</button></form><p id="community-search-status" role="status"></p><div id="community-search-results"></div><button id="community-search-more" type="button" class="hidden">Carregar mais resultados</button></section>
           </div>
         </section>
         <details id="voice-section" class="voice-section">
@@ -447,11 +449,13 @@
           <button type="button" id="projection-list-more" class="live-button hidden">Carregar mais</button>
         </dialog>
 
+        <div id="chat-offline" class="chat-offline hidden" role="status">Sem conexão. Reconectando… As mensagens ficam pendentes até voltar.</div>
         <section
           class="messages"
           id="messages"
           aria-live="polite"
         ></section>
+        <p id="chat-typing" class="chat-typing" role="status" aria-live="polite"></p>
 
         <section id="sticker-panel" class="sticker-panel hidden" aria-label="Figurinhas">
           <div class="sticker-panel-header"><strong>Figurinhas</strong><button type="button" id="sticker-close" aria-label="Fechar figurinhas">×</button></div>
@@ -473,6 +477,8 @@
           <div id="audio-compose" class="audio-compose hidden"><strong id="audio-status">Gravando...</strong><span id="audio-timer">0:00</span><audio id="audio-preview" controls class="hidden"></audio><button type="button" id="audio-cancel">Cancelar</button><button type="button" id="audio-send" class="hidden">Enviar áudio</button></div>
           <div class="composer-row">
             <button type="button" id="sticker-toggle" class="composer-icon" aria-label="Abrir figurinhas">▧</button>
+            <button type="button" id="chat-image-open" class="composer-icon" aria-label="Enviar imagem">🖼</button>
+            <input type="file" id="chat-image" accept="image/png,image/jpeg,image/webp" multiple hidden>
             <input type="text" id="chat-dig" placeholder="Digite sua mensagem..." autocomplete="off" maxlength="1000" />
             <button type="button" id="record-audio" class="composer-icon" aria-label="Gravar áudio">🎙</button>
             <button type="submit" id="enviar" aria-label="Enviar mensagem"><span aria-hidden="true">➤</span></button>

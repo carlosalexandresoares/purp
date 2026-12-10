@@ -1,5 +1,13 @@
 # Aplicativos Purp
 
+## Beta 19: envio e recebimento nos chats de grupo (10/12/2026)
+
+A Sala Geral e as salas criadas pelos usuários passam a usar o mesmo esquema das mensagens privadas: a mensagem aparece na hora com 🕓, é confirmada pelo servidor sem duplicar (`clientKey`) e pode ser reenviada ou descartada se falhar. Nos grupos, ✓ indica enviada, ✓✓ lida por alguém e ✓✓ azul lida por todos; ao passar o mouse aparece "Lida por N de M". Não existe "entregue" por participante nos grupos. Também há "fulano está digitando…" (oculto para contas invisíveis), envio de imagens por botão, colar ou arrastar com barra de progresso, visualizador de imagem, rascunho por sala, som de nova mensagem com botão para desligar e aviso de conexão perdida com ressincronização. A marca de leitura nunca fica antes da última mensagem, o que corrige leituras perdidas por diferença de relógio também nas mensagens privadas. A migração `20261210120000_room_chat_receipts` precisa ser aplicada antes de iniciar o servidor novo.
+
+Android beta 19: 58287449 bytes, SHA-256 c559e0943c222d33d5a34cd6bcef4cb6da4af09eb68f9bc772f38a07309fa6c1, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.12: 106463597 bytes, SHA-256 8907f3cf604fac3c1b11c6d8c24fb049a90b3a90539aed5d54337b154184526c, sem assinatura de código. Testes automatizados: 59 aprovados, 12 integrações opcionais ignoradas. O uso em aparelhos reais ainda precisa de validação manual.
+
+Publicação: [beta 19](https://github.com/carlosalexandresoares/purp/releases/tag/v0.1.0-beta.19).
+
 ## Beta 18: envio e recebimento de mensagens privadas (10/12/2026)
 
 As mensagens privadas seguem o esquema do Chat-Ruvolo: a mensagem aparece na hora com 🕓 e pode ser reenviada se falhar, sem duplicar (identificador `clientKey`). As confirmações ✓ enviada, ✓✓ entregue e ✓✓ azul lida são atualizadas sem recarregar a conversa. A leitura só é registrada com a conversa visível. A lista e o cabeçalho mostram online e "visto por último", ocultos para contas invisíveis. Também há rascunho por conversa, Enter para enviar, imagens por colar, arrastar ou seleção múltipla com barra de progresso, som de nova mensagem e ressincronização ao reconectar. A migração `20261210000000_direct_last_seen` precisa ser aplicada antes de iniciar o servidor novo.

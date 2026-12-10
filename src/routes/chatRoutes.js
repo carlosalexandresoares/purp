@@ -117,6 +117,22 @@ router.post('/audio', uploadFile, async (req, res) => {
   }
 });
 
+router.post('/images', uploadFile, async (req, res) => {
+  let stored;
+  try {
+    const roomId = req.body.roomId;
+    if (!validRoomId(roomId) || !await chat.roomAccess(req.userId, roomId)) throw media.problem('Sem acesso à sala.', 403);
+    await uploadLimit(req.userId, 'ROOM_IMAGE', 30, 1);
+    const prepared = await media.prepareImage(req.file?.buffer, 'ROOM_IMAGE');
+    stored = await media.put('ROOM_IMAGE', req.userId, roomId, prepared);
+    const asset = await prisma.chatAsset.create({ data: stored });
+    res.status(201).json({ id: asset.id, mimeType: asset.mimeType });
+  } catch (error) {
+    if (stored) await media.remove(stored.key).catch(console.error);
+    fail(res, error, 'Não foi possível enviar a imagem.');
+  }
+});
+
 router.post('/stickers', uploadFile, async (req, res) => {
   let stored;
   try {
@@ -289,7 +305,7 @@ router.get('/media/:id', async (req, res) => {
       await prisma.message.findFirst({ where: { mediaId: req.params.id, deletedAt: null,
         room: { OR: [{ ownerId: req.userId }, { members: { some: { userId: req.userId } } }] } }, select: { id: true } }))) ||
       (asset.kind === 'WALLPAPER' && asset.ownerId === req.userId) ||
-      (asset.kind === 'AUDIO' && await chat.roomAccess(req.userId, asset.roomId) &&
+      (['AUDIO', 'ROOM_IMAGE'].includes(asset.kind) && await chat.roomAccess(req.userId, asset.roomId) &&
         (asset.ownerId === req.userId || asset.messages.length > 0));
     if (!allowed) return res.status(403).end();
     const data = await media.get(asset.key);

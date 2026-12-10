@@ -24,6 +24,7 @@ const siteAdminRoutes = require('./routes/siteAdminRoutes');
 const chatMedia = require('./services/chatMedia');
 const direct = require('./services/direct');
 const directPresence = require('./services/directPresence');
+const roomReceipts = require('./services/roomReceipts');
 const { loadSocketUser } = require('./services/socketUser');
 const notificationRoutes = require('./routes/notificationRoutes');
 const downloads = require('./routes/downloadRoutes');
@@ -774,6 +775,9 @@ io.on("connection", (socket) => {
           "chat-history",
           formattedHistory
         );
+        roomReceipts.readState(normalizedRoomId, socket.user.id)
+          .then(readState => socket.emit('chat-read-state', readState))
+          .catch(error => console.error('Erro ao carregar leituras da sala:', error));
 
         /*
           Verificar se já existe live ativa
@@ -872,8 +876,12 @@ io.on("connection", (socket) => {
   socket.on(
     "chat-message",
     async (
-      { roomId, message, clientKey, replyToId }
+      { roomId, message, clientKey, replyToId },
+      callback
     ) => {
+      // Clientes novos recebem a confirmação pelo callback; os antigos continuam com chat-error.
+      const ack = typeof callback === 'function' ? callback : null;
+      const failSend = ({ message: text }) => ack ? ack({ success: false, message: text }) : failSend({ message: text });
       try {
         const normalizedRoomId =
           normalizeRoomId(roomId);
@@ -897,9 +905,7 @@ io.on("connection", (socket) => {
           normalizedMessage.length >
           1000
         ) {
-          socket.emit(
-            "chat-error",
-            {
+          failSend({
               message:
                 "A mensagem pode ter no máximo 1000 caracteres.",
             }
@@ -913,9 +919,7 @@ io.on("connection", (socket) => {
             normalizedRoomId
           )
         ) {
-          socket.emit(
-            "chat-error",
-            {
+          failSend({
               message:
                 "Você não está conectado a esta sala.",
             }
@@ -924,23 +928,26 @@ io.on("connection", (socket) => {
           return;
         }
         if (await moderation.activeSanction(normalizedRoomId, socket.user.id)) {
-          socket.emit('chat-error', { message: 'Você está temporariamente silenciado nesta comunidade.' });
+          failSend({ message: 'Você está temporariamente silenciado nesta comunidade.' });
           return;
         }
 
         const safeClientKey = typeof clientKey === 'string' && /^[a-f0-9-]{36}$/i.test(clientKey)
           ? `${socket.user.id}:${clientKey}` : null;
-        if (safeClientKey && await prisma.message.findUnique({ where: { clientKey: safeClientKey }, select: { id: true } })) return;
+        if (safeClientKey) {
+          const existing = await prisma.message.findUnique({ where: { clientKey: safeClientKey }, select: { id: true } });
+          if (existing) { ack?.({ success: true, id: existing.id, duplicate: true }); return; }
+        }
         const allowedMessage = antiSpam.allowMessage(socket.user.id, normalizedRoomId, normalizedMessage);
         if (!allowedMessage.allowed) {
-          socket.emit('chat-error', { message: allowedMessage.message });
+          failSend({ message: allowedMessage.message });
           return;
         }
         const safeReplyId = typeof replyToId === 'string' && replyToId.length < 100 ? replyToId : null;
         const mentionNames = [...normalizedMessage.matchAll(/@\{([^}\n]{3,100})\}|@([\p{L}\p{N}_]{3,100})/gu)]
           .map(match => (match[1] || match[2]).trim()).filter(Boolean);
         if (mentionNames.length > 5) {
-          socket.emit('chat-error', { message: 'Use no máximo 5 menções por mensagem.' });
+          failSend({ message: 'Use no máximo 5 menções por mensagem.' });
           return;
         }
 
@@ -1006,27 +1013,27 @@ io.on("connection", (socket) => {
         messageData.user.level = result.xpResult.user.level;
         messageData.user.title = reputation.progress(result.xpResult.user.xp).title;
 
+        if (safeClientKey) messageData.clientKey = clientKey;
         io.to(
           normalizedRoomId
         ).emit(
           "chat-message",
           messageData
         );
+        ack?.({ success: true, id: messageData.id });
         for (const mention of messageData.mentions || []) io.to(`user:${mention.id}`).emit('chat-mention', {
           roomId: normalizedRoomId, messageId: messageData.id, from: socket.user.username,
         });
         void publishChatNotifications(result.savedMessage, normalizedRoomId, socket.user)
           .catch(error => console.error('Erro ao notificar mensagem do chat:', error));
       } catch (error) {
-        if (error?.code === 'P2002') return;
+        if (error?.code === 'P2002') { ack?.({ success: true, duplicate: true }); return; }
         console.error(
           "Erro ao salvar mensagem:",
           error
         );
 
-        socket.emit(
-          "chat-error",
-          {
+        failSend({
             message: error.status ? error.message : "Não foi possível enviar a mensagem.",
           }
         );
@@ -1037,19 +1044,20 @@ io.on("connection", (socket) => {
   socket.on('chat-media-message', async ({ roomId, type, mediaId, stickerId, replyToId, clientKey } = {}, callback) => {
     try {
       const id = normalizeRoomId(roomId);
-      if (!socket.rooms.has(id) || !['AUDIO', 'STICKER'].includes(type)) throw new Error('Entre na sala para enviar esta mensagem.');
+      if (!socket.rooms.has(id) || !['AUDIO', 'STICKER', 'IMAGE'].includes(type)) throw new Error('Entre na sala para enviar esta mensagem.');
       if (await moderation.activeSanction(id, socket.user.id)) throw new Error('Você está temporariamente silenciado nesta comunidade.');
       const safeKey = typeof clientKey === 'string' && /^[a-f0-9-]{36}$/i.test(clientKey) ? `${socket.user.id}:${clientKey}` : null;
       if (!safeKey) throw new Error('Identificador de mensagem inválido.');
       const existing = await prisma.message.findUnique({ where: { clientKey: safeKey }, select: { id: true } });
       if (existing) return callback?.({ success: true, id: existing.id, duplicate: true });
-      const allowedMedia = antiSpam.allowMessage(socket.user.id, id, `${type}:${type === 'AUDIO' ? mediaId : stickerId}`);
+      const allowedMedia = antiSpam.allowMessage(socket.user.id, id, `${type}:${type === 'STICKER' ? stickerId : mediaId}`);
       if (!allowedMedia.allowed) throw new Error(allowedMedia.message);
       let assetId;
-      if (type === 'AUDIO') {
-        const asset = await prisma.chatAsset.findFirst({ where: { id: mediaId, kind: 'AUDIO', ownerId: socket.user.id,
+      if (type === 'AUDIO' || type === 'IMAGE') {
+        const kind = type === 'AUDIO' ? 'AUDIO' : 'ROOM_IMAGE';
+        const asset = await prisma.chatAsset.findFirst({ where: { id: mediaId, kind, ownerId: socket.user.id,
           roomId: id, createdAt: { gte: new Date(Date.now() - 86400000) }, messages: { none: {} } }, select: { id: true } });
-        if (!asset) throw new Error('Áudio indisponível ou já enviado.');
+        if (!asset) throw new Error(type === 'AUDIO' ? 'Áudio indisponível ou já enviado.' : 'Imagem indisponível ou já enviada.');
         assetId = asset.id;
       } else {
         const sticker = await prisma.sticker.findFirst({ where: { id: stickerId, ownerId: socket.user.id }, select: { assetId: true } });
@@ -1060,10 +1068,10 @@ io.on("connection", (socket) => {
         createdAt: { gte: new Date(Date.now() - 60000) } } });
       if (recent >= 30) throw new Error('Aguarde antes de enviar mais mensagens.');
       const saved = await prisma.$transaction(async tx => {
-        if (type === 'AUDIO') {
+        if (type !== 'STICKER') {
           await tx.$queryRaw`SELECT id FROM "ChatAsset" WHERE id = ${assetId} FOR UPDATE`;
           if (await tx.message.findFirst({ where: { mediaId: assetId }, select: { id: true } })) {
-            throw new Error('Este áudio já foi enviado.');
+            throw new Error('Este arquivo já foi enviado.');
           }
         }
         const parentId = typeof replyToId === 'string' ? replyToId : null;
@@ -1077,7 +1085,7 @@ io.on("connection", (socket) => {
           data: { messageCount: { increment: 1 } } });
         return row;
       });
-      io.to(id).emit('chat-message', chatMessages.format(saved));
+      io.to(id).emit('chat-message', { ...chatMessages.format(saved), clientKey });
       void publishChatNotifications(saved, id, socket.user)
         .catch(error => console.error('Erro ao notificar resposta do chat:', error));
       callback?.({ success: true, id: saved.id });
@@ -1085,6 +1093,21 @@ io.on("connection", (socket) => {
       if (error?.code === 'P2002') return callback?.({ success: true, duplicate: true });
       callback?.({ success: false, message: error.message || 'Não foi possível enviar a mensagem.' });
     }
+  });
+
+  // "Fulano está digitando…" nas salas. Contas invisíveis não aparecem.
+  socket.on('chat-typing', ({ roomId, typing } = {}) => {
+    const id = normalizeRoomId(roomId);
+    if (!id || !socket.rooms.has(id) || typeof typing !== 'boolean' || socket.user.presenceStatus === 'INVISIBLE') return;
+    socket.to(id).emit('chat-typing', { roomId: id, userId: socket.user.id, username: socket.user.username, typing });
+  });
+
+  // Leitura nas salas: o cliente avisa quando a conversa está visível.
+  socket.on('chat-read', async ({ roomId } = {}) => {
+    const id = normalizeRoomId(roomId);
+    if (!id || !socket.rooms.has(id)) return;
+    try { await roomReceipts.markRead(io, id, socket.user.id); }
+    catch (error) { console.error('Erro ao registrar leitura da sala:', error); }
   });
 
   /*

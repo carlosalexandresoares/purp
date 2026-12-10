@@ -171,7 +171,7 @@ router.get('/rooms/:roomId/search', async (req, res) => {
     const to = req.query.to ? new Date(String(req.query.to)) : null;
     if ((!search || search.length < 2) && !authorId && !author && !type && !from && !to) return bad(res, 'Informe uma palavra ou filtro.');
     if ((from && Number.isNaN(from.valueOf())) || (to && Number.isNaN(to.valueOf())) ||
-      (from && to && from > to) || (type && !['TEXT', 'AUDIO', 'STICKER'].includes(type)) ||
+      (from && to && from > to) || (type && !['TEXT', 'AUDIO', 'STICKER', 'IMAGE'].includes(type)) ||
       (authorId && !/^[a-z0-9]{10,40}$/.test(authorId))) return bad(res, 'Busca inválida.');
     const cursorId = req.query.cursor ? String(req.query.cursor) : null;
     const cursor = cursorId ? await prisma.message.findFirst({ where: { id: cursorId, roomId }, select: { createdAt: true, id: true } }) : null;

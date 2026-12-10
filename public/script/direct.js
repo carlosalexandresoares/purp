@@ -1,4 +1,5 @@
 import { initDirectMedia } from './direct-media.js?v=1';
+import { soundOn, setSound, playSound } from './chat-sound.js?v=1';
 
 const $ = id => document.getElementById(id);
 const token = localStorage.getItem('authToken');
@@ -27,7 +28,7 @@ const mediaUrls = new Map();
 // Mensagens da conversa aberta, por id real ou "tmp-<clientKey>" enquanto não confirmadas.
 const messages = new Map();
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
-const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 async function request(path, options = {}) {
   const response = await fetch(`/api/direct${path}`, { ...options, headers: {
@@ -417,34 +418,6 @@ function showTyping(text) {
   if (text) typingClearTimer = setTimeout(() => { $('dm-typing').textContent = ''; }, 6000);
 }
 
-/* ---------- Som de nova mensagem ---------- */
-const SOUND_KEY = 'purp-dm-sound';
-const soundOn = () => localStorage.getItem(SOUND_KEY) !== 'off';
-let audioContext = null;
-let lastSound = 0;
-function unlockAudio() {
-  try { audioContext ||= new (window.AudioContext || window.webkitAudioContext)(); if (audioContext.state === 'suspended') audioContext.resume(); }
-  catch { /* áudio indisponível */ }
-}
-['pointerdown', 'keydown', 'touchstart'].forEach(event => document.addEventListener(event, unlockAudio, { passive: true }));
-function playSound(force = false) {
-  if (!force && (!soundOn() || Date.now() - lastSound < 1500)) return;
-  lastSound = Date.now();
-  try {
-    unlockAudio();
-    const start = audioContext.currentTime + 0.01;
-    for (const [frequency, at] of [[988, 0], [1319, 0.1], [1760, 0.2]]) {
-      const oscillator = audioContext.createOscillator(); const gain = audioContext.createGain();
-      oscillator.type = 'triangle'; oscillator.frequency.value = frequency;
-      gain.gain.setValueAtTime(0.0001, start + at);
-      gain.gain.exponentialRampToValueAtTime(0.25, start + at + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + at + 0.3);
-      oscillator.connect(gain).connect(audioContext.destination);
-      oscillator.start(start + at); oscillator.stop(start + at + 0.33);
-    }
-  } catch { /* áudio indisponível */ }
-}
-
 /* ---------- Preferências e ações ---------- */
 async function loadSettings() {
   try {
@@ -541,7 +514,7 @@ $('dm-sticker-open').addEventListener('click', async () => {
 });
 $('dm-settings-open').addEventListener('click', () => { $('dm-settings').showModal(); loadSettings(); });
 document.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => $(button.dataset.close).close()));
-$('dm-sound').addEventListener('change', () => { localStorage.setItem(SOUND_KEY, $('dm-sound').checked ? 'on' : 'off'); if ($('dm-sound').checked) playSound(true); });
+$('dm-sound').addEventListener('change', () => { setSound($('dm-sound').checked); if ($('dm-sound').checked) playSound(true); });
 $('dm-sound-test').addEventListener('click', () => playSound(true));
 $('dm-settings-save').addEventListener('click', async () => { try { await request('/settings', { method: 'PATCH', body: JSON.stringify({ directPrivacy: $('dm-privacy').value,
   presenceStatus: $('dm-presence').value, statusText: $('dm-status-text').value }) }); status('Preferências salvas.', 'dm-settings-status'); } catch (error) { status(error.message, 'dm-settings-status'); } });

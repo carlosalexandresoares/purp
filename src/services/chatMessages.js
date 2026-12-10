@@ -20,13 +20,16 @@ function format(message) {
     replyTo: message.replyToId ? message.replyTo ? {
       id: message.replyTo.id, user: message.replyTo.user.username,
       type: message.replyTo.type, message: message.replyTo.deletedAt ? 'Mensagem indisponível' :
-        message.replyTo.type === 'AUDIO' ? 'Áudio' : message.replyTo.type === 'STICKER' ? 'Figurinha' : message.replyTo.content.slice(0, 100),
+        message.replyTo.type === 'AUDIO' ? 'Áudio' : message.replyTo.type === 'STICKER' ? 'Figurinha' :
+        message.replyTo.type === 'IMAGE' ? 'Imagem' : message.replyTo.content.slice(0, 100),
       deleted: Boolean(message.replyTo.deletedAt),
     } : { id: message.replyToId, user: '', message: 'Mensagem indisponível', deleted: true } : null,
     reactions: message.reactions || [],
     mentions: (message.mentions || []).map(item => item.user),
     user: { id: message.user.id, username: message.user.username, avatar: message.user.avatar,
       level: message.user.level, title: reputation.progress(message.user.xp).title },
+    // Só a parte gerada pelo navegador ("<usuário>:<uuid>" no banco), para casar com a mensagem pendente.
+    clientKey: message.clientKey ? message.clientKey.slice(message.clientKey.indexOf(':') + 1) : null,
     createdAt: message.createdAt.toISOString() };
 }
 

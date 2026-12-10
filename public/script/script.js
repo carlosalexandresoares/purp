@@ -1,7 +1,7 @@
 import state from "./state.js";
 import { fetchWithTimeout } from './request-timeout.js';
 import { loadAuthenticatedUser } from "./auth.js?v=5";
-import { initializeChat } from "./chat.js?v=14";
+import { initializeChat } from "./chat.js?v=15";
 import { initializeYouTube, stopTimeUpdater } from "./youtube.js?v=10";
 import { initializeLive } from "./live.js?v=10";
 import { initializeMiniPlayer, openSitePage } from './mini-player.js?v=9';

@@ -44,15 +44,20 @@ async function broadcast(io, userId, db = prisma) {
 }
 
 // Marca como entregues as mensagens pendentes recebidas pela conta e avisa cada remetente.
+// As datas das mensagens podem vir de outro relógio (banco): a marca nunca fica antes da mensagem mais nova.
+const notBefore = (now, latest) => latest instanceof Date && latest > now ? latest : now;
+
 async function markDelivered(io, userId, db = prisma, now = new Date()) {
-  const where = { senderId: { not: userId }, deliveredAt: null, createdAt: { lte: now },
+  const base = { senderId: { not: userId }, deliveredAt: null,
     conversation: { OR: [{ userAId: userId }, { userBId: userId }] } };
-  const pending = await db.directMessage.findMany({ where, distinct: ['conversationId'],
+  const pending = await db.directMessage.findMany({ where: base, distinct: ['conversationId'],
     select: { conversationId: true, senderId: true } });
   if (!pending.length) return 0;
-  const result = await db.directMessage.updateMany({ where, data: { deliveredAt: now } });
+  const newest = await db.directMessage.aggregate({ where: base, _max: { createdAt: true } });
+  const at = notBefore(now, newest?._max?.createdAt);
+  const result = await db.directMessage.updateMany({ where: { ...base, createdAt: { lte: at } }, data: { deliveredAt: at } });
   for (const item of pending) io.to(userRoom(item.senderId)).emit('direct-delivered', {
-    conversationId: item.conversationId, deliveredAt: now.toISOString(),
+    conversationId: item.conversationId, deliveredAt: at.toISOString(),
   });
   return result.count;
 }
@@ -60,12 +65,15 @@ async function markDelivered(io, userId, db = prisma, now = new Date()) {
 // Marca como lidas as mensagens recebidas em uma conversa e avisa os dois participantes
 // (o leitor também, para sincronizar os contadores em outros aparelhos).
 async function markRead(io, conversation, readerId, db = prisma, now = new Date()) {
+  const latest = await db.directMessage.findFirst({ where: { conversationId: conversation.id, senderId: { not: readerId } },
+    orderBy: { createdAt: 'desc' }, select: { createdAt: true } });
+  const at = notBefore(now, latest?.createdAt);
   const result = await db.directMessage.updateMany({ where: { conversationId: conversation.id,
-    senderId: { not: readerId }, readAt: null, createdAt: { lte: now } }, data: { readAt: now } });
+    senderId: { not: readerId }, readAt: null, createdAt: { lte: at } }, data: { readAt: at } });
   await db.directMessage.updateMany({ where: { conversationId: conversation.id,
-    senderId: { not: readerId }, deliveredAt: null, createdAt: { lte: now } }, data: { deliveredAt: now } });
+    senderId: { not: readerId }, deliveredAt: null, createdAt: { lte: at } }, data: { deliveredAt: at } });
   if (result.count) io.to(userRoom(conversation.userAId)).to(userRoom(conversation.userBId)).emit('direct-read', {
-    conversationId: conversation.id, readerId, readAt: now.toISOString(),
+    conversationId: conversation.id, readerId, readAt: at.toISOString(),
   });
   return result.count;
 }

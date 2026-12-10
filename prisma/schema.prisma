@@ -22,6 +22,7 @@ enum MessageType {
   TEXT
   AUDIO
   STICKER
+  IMAGE
 }
 
 enum ChatAssetKind {
@@ -29,6 +30,7 @@ enum ChatAssetKind {
   STICKER
   WALLPAPER
   DIRECT_IMAGE
+  ROOM_IMAGE
 }
 
 enum PlaylistItemStatus {
@@ -704,6 +706,7 @@ model RoomMember {
   roomId String
 
   joinedAt DateTime @default(now())
+  lastReadAt DateTime?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
