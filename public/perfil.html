@@ -11,17 +11,19 @@
 
   <title>Meu perfil | Purp</title>
 
-  <link rel="stylesheet" href="/style/profile.css?v=15">
+  <link rel="stylesheet" href="/style/profile.css?v=16">
   <link rel="stylesheet" href="/style/mobile-app.css?v=5">
   <link rel="stylesheet" href="/style/notification-badge.css?v=1">
   <script src="/socket.io/socket.io.js"></script>
   <script src="/script/notification-badge.js?v=3" defer></script>
   <script src="/script/avatar-frames.js?v=1" defer></script>
-  <script src="/script/perfil.js?v=19" defer></script>
+  <script src="/script/level-badge.js?v=1" defer></script>
+  <script src="/script/post-likes.js?v=1" defer></script>
+  <script src="/script/perfil.js?v=20" defer></script>
   <link rel="icon" type="image/png" href="/image/purp-mascot.png">
   <meta name="theme-color" content="#0B0716">
   <meta name="description" content="Purp: comunidades, conversas, publicações, eventos e projeções.">
-  <link rel="stylesheet" href="/style/purpverse.css?v=6">
+  <link rel="stylesheet" href="/style/purpverse.css?v=7">
   <script src="/script/purpverse-shell.js?v=3"></script>
 </head>
 
@@ -101,6 +103,7 @@
         <dialog id="profile-delete-dialog" class="profile-dialog"><form method="dialog"><h2>Excluir minha conta</h2><p>Posts, mensagens e mídias serão excluídos. Comunidades sem coadministrador também serão excluídas. Esta ação não pode ser desfeita.</p><label>Confirme com sua senha<input type="password" id="profile-delete-password" autocomplete="current-password"></label><p id="profile-delete-status" role="status"></p><button type="button" id="profile-delete-confirm">Excluir definitivamente</button><button type="submit">Cancelar</button></form></dialog>
 
         <div class="xp-area">
+          <div class="xp-rank"><span id="xp-rank-badge"></span><strong id="xp-rank-title"></strong></div>
           <div class="xp-header">
             <span>Experiência</span>
 
@@ -114,6 +117,7 @@
               class="xp-progress"
               id="xp-progress"
             ></div>
+            <span id="xp-bar-label" class="xp-bar-label"></span>
           </div>
           <p id="profile-next-xp" class="reputation-detail"></p>
           <p id="profile-rank" class="reputation-detail"></p>

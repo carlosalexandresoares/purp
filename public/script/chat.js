@@ -2,6 +2,7 @@ import state from "./state.js";
 import dom from "./dom.js";
 import { initializeRichChat, enhanceMessage, navigateTo } from './chat-rich.js?v=11';
 import { initializeLiveChat, sendText, decorate, place, forget, afterHistory } from './chat-live.js?v=1';
+import { watchDaySeparators } from './day-separators.js?v=1';
 
 /*
   Fila das notificações de XP.
@@ -319,8 +320,7 @@ function updateCurrentUserMessageLevels(
         );
 
       if (levelElement) {
-        levelElement.textContent =
-          `LV ${level}`;
+        setLevel(levelElement, level);
         levelElement.dataset.tier = String(Math.min(4, Math.ceil(level / 5)));
       }
     }
@@ -335,6 +335,12 @@ function sendMessage() {
   dom.input.value = "";
   sendText(text);
   dom.input.focus();
+}
+
+// Selo de nível no cabeçalho da mensagem (cai para "LV n" se o script do selo não carregou).
+function setLevel(element, level) {
+  if (window.PurpLevel) { element.classList.add('has-lv'); element.replaceChildren(window.PurpLevel.badge(level, { size: 24 })); }
+  else element.textContent = `LV ${level}`;
 }
 
 function addMessage(messageData, { prepend = false } = {}) {
@@ -436,8 +442,7 @@ function addMessage(messageData, { prepend = false } = {}) {
     "message-level"
   );
 
-  levelElement.textContent =
-    `LV ${messageData.user.level}`;
+  setLevel(levelElement, messageData.user.level);
   levelElement.title = messageData.user.title || `Nível ${messageData.user.level}`;
   levelElement.href = usernameElement.href;
   levelElement.dataset.tier = String(Math.min(4, Math.ceil(messageData.user.level / 5)));
@@ -515,6 +520,7 @@ function addMessage(messageData, { prepend = false } = {}) {
 }
 
 export function initializeChat() {
+  watchDaySeparators(dom.messages, '.message');
   /*
     Já cria o contêiner ao iniciar o chat.
   */

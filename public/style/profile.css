@@ -33,6 +33,12 @@ button { cursor: pointer; }
 .profile-quick-actions { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 9px; }
 .level-badge, .edit-profile-button, .follow-button { display: inline-flex; align-items: center; justify-content: center; min-height: 37px; padding: 8px 14px; border-radius: 999px; font-size: 12px; font-weight: 900; text-decoration: none; }
 .level-badge { color: #c7aaff; border: 1px solid rgba(189,158,255,.35); background: rgba(189,158,255,.13); }
+.level-badge.has-lv { min-height: 0; padding: 0 0 0 6px; border: 0; background: none; }
+.xp-rank { display: grid; justify-items: center; gap: 6px; margin: 2px 0 14px; }
+.xp-rank strong { color: #fff; font-size: 15px; font-weight: 900; }
+.xp-rank:has(#xp-rank-badge:empty) { display: none; }
+.xp-bar { position: relative; }
+.xp-bar-label { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 11px; font-weight: 800; text-shadow: 0 1px 2px #0009; }
 .ninja-title { color: #ffbd70; font-weight: 800; font-size: 13px; }
 .profile-special-title { padding: 7px 11px; border: 1px solid #bd9eff; border-radius: 999px; color: #f5e7ff; background: #4a326b; font-size: 12px; font-weight: 900; }
 .profile-medals { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
@@ -93,7 +99,7 @@ body.has-shop-preview { padding-bottom: 130px; }
 #profile-bio { margin: 8px 0 0; color: #d7dced; font-size: 14px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
 .xp-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; color: #dde3f4; font-size: 13px; font-weight: 800; }
 #profile-xp { color: #c7aaff; }
-.xp-bar { height: 11px; overflow: hidden; border-radius: 999px; background: #3a425d; }
+.xp-bar { height: 20px; overflow: hidden; border-radius: 999px; background: #3a425d; }
 .xp-progress { width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#8f78f2,#d589df); transition: width .4s; }
 .profile-email { color: #aab5cd; }
 .profile-posts { margin-top: 33px; text-align: left; }

@@ -100,7 +100,10 @@ function renderPost(post) {
   const header = document.createElement('div'); header.className = 'feed-card-header'; header.append(avatar(post.user));
   const heading = document.createElement('div'); heading.className = 'feed-card-heading';
   const name = document.createElement('a'); name.href = `/perfil.html?id=${encodeURIComponent(post.user.id)}`;
-  name.textContent = `${post.user.username} · LV ${post.user.level}`; heading.append(name);
+  name.textContent = post.user.username;
+  if (window.PurpLevel) name.append(' ', window.PurpLevel.badge(post.user.level, { size: 22 }));
+  else name.textContent += ` · LV ${post.user.level}`;
+  heading.append(name);
   if (post.room) { const room = document.createElement('a'); room.href = `/index.html?sala=${encodeURIComponent(post.room.id)}`;
     room.textContent = `em ${post.room.name}`; heading.append(room); }
   const time = document.createElement('time'); time.dateTime = post.createdAt;
@@ -119,7 +122,12 @@ function renderPost(post) {
   const like = button(`♥ ${post.likesCount}`, async () => {
     if (post.liked) return; await request(`/api/posts/${post.id}/like`, { method: 'POST' });
     post.liked = true; post.likesCount++; like.textContent = `♥ ${post.likesCount}`; like.setAttribute('aria-pressed', 'true');
+    updateLikers();
   }); like.setAttribute('aria-pressed', String(post.liked)); if (post.userId !== me.id) actions.append(like);
+  // "Quem curtiu": aparece quando há curtidas, inclusive nas suas publicações.
+  const likers = button('', () => window.PurpLikes?.open(post.id), 'post-likers');
+  const updateLikers = () => { likers.textContent = `Ver curtidas (${post.likesCount})`; likers.classList.toggle('hidden', !post.likesCount); };
+  updateLikers(); actions.append(likers);
   const comments = document.createElement('section'); comments.className = 'feed-comments hidden';
   const commentButton = button(`💬 ${post.commentsCount}`, () => openComments(post, comments, commentButton), 'feed-comment-toggle');
   actions.append(commentButton);

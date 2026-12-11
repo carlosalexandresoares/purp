@@ -1,5 +1,17 @@
 # Aplicativos Purp
 
+## Beta 25: separador de dia nos chats, quem curtiu e selos de nível (11/12/2026)
+
+**Separador de dia**, como no Chat-Ruvolo: nas salas (públicas e privadas) e nas mensagens privadas, antes da primeira mensagem de cada dia aparece "Hoje", "Ontem", o dia da semana (até 6 dias atrás) ou a data completa. O módulo `public/script/day-separators.js` observa a lista de mensagens e ajusta os separadores sozinho ao carregar mensagens antigas, receber ou apagar mensagens; "Hoje" vira "Ontem" depois da meia-noite sem recarregar.
+
+**Quem curtiu**: a rota `GET /api/posts/:id/likes` lista quem curtiu (mais recentes primeiro, de 30 em 30, com `cursor`), respeitando a visibilidade da publicação e os bloqueios. No feed e nas publicações do perfil, o botão "Ver curtidas (N)" abre a lista com avatar, nome e nível; aparece também nas suas próprias publicações.
+
+**Selos de nível**: o "LV n" virou um emblema desenhado (`public/script/level-badge.js`) que muda de formato e cor por faixa: círculo verde (1–3) e azul (4–6), escudo dourado com coroa (7–9), hexágono roxo (10–12) e rosa (13–15), estrela de fogo (16–18) e estrela lendária (19–20). Aparece nas mensagens das salas, no feed, no ranking, na lista de curtidas e no perfil, onde vira uma pílula com o título e um emblema grande sobre a barra de XP.
+
+Android beta 25: 58327498 bytes, SHA-256 9734e81a19951acda6a42af93ef1109cd0a6d69a7e0fd2e73c9fdd068586725e, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.18: 106494668 bytes, SHA-256 b531c7a640ed4c178914a927784a644fae522bac8712d1424115ce0320d99fdc, sem assinatura de código. Testes automatizados: 59 aprovados, 12 integrações opcionais ignoradas (o caso novo de curtidas está no teste social ao vivo).
+
+Publicação: [beta 25](https://github.com/carlosalexandresoares/purp/releases/tag/v0.1.0-beta.25).
+
 ## Beta 24: ver no perfil antes de comprar (11/12/2026)
 
 Todo item da loja (molduras, títulos e temas) e do inventário tem o botão **Ver no perfil**. Ele abre o próprio perfil (`/perfil.html?preview=<id do item>`) com o item aplicado no lugar do equipado do mesmo tipo e uma barra com preço, saldo e os botões Comprar ou Equipar e Voltar à loja. A prévia só existe no navegador de quem está olhando; nada muda para os outros até a compra e o equipamento. Também corrige o tamanho e a posição das molduras de imagem no perfil e nos cartões da loja: uma regra do `purpverse.css` limitava a largura das imagens.

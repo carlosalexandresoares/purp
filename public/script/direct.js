@@ -1,5 +1,6 @@
 import { initDirectMedia } from './direct-media.js?v=1';
 import { soundOn, setSound, playSound } from './chat-sound.js?v=1';
+import { watchDaySeparators } from './day-separators.js?v=1';
 
 const $ = id => document.getElementById(id);
 const token = localStorage.getItem('authToken');
@@ -177,6 +178,7 @@ function clearReply() { replyTo = null; $('dm-reply').classList.add('hidden'); }
 function buildMessage(message) {
   const element = document.createElement('article'); element.className = 'dm-message'; element.dataset.id = keyOf(message);
   if (message.clientKey) element.dataset.key = message.clientKey;
+  if (message.createdAt) element.dataset.createdAt = message.createdAt;
   const mine = message.senderId === currentUser.id; element.classList.toggle('mine', mine);
   element.classList.toggle('pending', Boolean(message.pending)); element.classList.toggle('failed', Boolean(message.failed));
   const meta = document.createElement('div'); meta.className = 'dm-message-meta';
@@ -227,6 +229,7 @@ function buildMessage(message) {
   return element;
 }
 const box = () => $('dm-messages');
+watchDaySeparators(box(), '.dm-message');
 const elementFor = key => box().querySelector(`[data-id="${CSS.escape(key)}"]`);
 const nearBottom = () => box().scrollHeight - box().scrollTop - box().clientHeight < 120;
 const toBottom = () => { box().scrollTop = box().scrollHeight; };

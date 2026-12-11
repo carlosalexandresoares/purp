@@ -50,6 +50,12 @@ test('feed social: acesso, paginação, comentários, compartilhamento, salvos e
     assert.equal(reply.comment.parentId, comment.comment.id);
     const comments = await json(await call(reader, `/api/social/posts/${firstId}/comments`));
     assert.deepEqual(comments.comments.map(item => item.id), [reply.comment.id, comment.comment.id]);
+    assert.equal((await call(reader, `/api/posts/${firstId}/like`, 'POST')).status, 200);
+    const likes = await json(await call(author, `/api/posts/${firstId}/likes`));
+    assert.equal(likes.total, 1);
+    assert.deepEqual(likes.users.map(user => user.id), [reader.id]);
+    assert.equal(likes.nextCursor, null);
+    assert.equal((await call(author, '/api/posts/bad/likes')).status, 404);
     assert.equal((await call(reader, `/api/social/posts/${firstId}/save`, 'PUT')).status, 200);
     assert.equal((await call(reader, `/api/social/posts/${firstId}/save`, 'PUT')).status, 200);
     assert.equal((await prisma.savedPost.count({ where: { postId: firstId, userId: reader.id } })), 1);

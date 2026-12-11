@@ -206,6 +206,29 @@ router.post('/posts/:id/like', async (req, res) => {
   } catch (e) { console.error(e); res.status(500).json({ message: 'Não foi possível curtir.' }); }
 });
 
+// Quem curtiu a publicação (mais recentes primeiro), de 30 em 30.
+const LIKES_PAGE = 30;
+router.get('/posts/:id/likes', async (req, res) => {
+  try {
+    const post = await socialFeed.visiblePost(req.userId, req.params.id);
+    if (!post) return res.status(404).json({ message: 'Publicação não encontrada.' });
+    const cursor = typeof req.query.cursor === 'string' && req.query.cursor.length <= 100 ? req.query.cursor : null;
+    const where = { postId: post.id, user: socialFeed.noBlock(req.userId) };
+    const [likes, total] = await Promise.all([
+      prisma.postLike.findMany({ where, orderBy: [{ createdAt: 'desc' }, { userId: 'asc' }], take: LIKES_PAGE + 1,
+        ...(cursor ? { cursor: { postId_userId: { postId: post.id, userId: cursor } }, skip: 1 } : {}),
+        select: { createdAt: true, user: { select: { id: true, username: true, avatar: true, level: true } } } }),
+      prisma.postLike.count({ where }),
+    ]);
+    const page = likes.slice(0, LIKES_PAGE);
+    res.json({ total, users: page.map(like => ({ ...like.user, likedAt: like.createdAt })),
+      nextCursor: likes.length > LIKES_PAGE ? page.at(-1).user.id : null });
+  } catch (error) {
+    console.error('Erro ao listar curtidas:', error);
+    res.status(500).json({ message: 'Não foi possível carregar as curtidas.' });
+  }
+});
+
 router.post('/posts/:id/feature', async (req, res) => {
   try {
     const post = await socialFeed.visiblePost(req.userId, req.params.id);

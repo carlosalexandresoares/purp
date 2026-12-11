@@ -88,8 +88,15 @@ function renderProfile(user) {
   $("profile-load-message").classList.add("hidden");
   document.title = `${user.username} | Purp`;
   $("profile-username").textContent = user.username;
-  $("profile-level").textContent = `LV ${user.level}`;
-  $("profile-title").textContent = user.title;
+  if (window.PurpLevel) {
+    // Selo no estilo Amino: emblema do nível preso a uma pílula com o título.
+    $("profile-level").replaceChildren(window.PurpLevel.badge(user.level, { text: user.title, size: 40 }));
+    $("profile-level").parentElement.classList.add('has-lv');
+    $("xp-rank-badge").replaceChildren(window.PurpLevel.badge(user.level, { size: 74, title: user.title }));
+    $("xp-rank-title").textContent = user.title;
+  } else $("profile-level").textContent = `LV ${user.level}`;
+  $("xp-bar-label").textContent = user.nextLevelXp === null ? `${fmt.format(user.xp)} XP` : `${fmt.format(user.xp)} / ${fmt.format(user.nextLevelXp)} XP`;
+  $("profile-title").textContent = window.PurpLevel ? '' : user.title;
   $('profile-presence').textContent = user.statusText || ({ ONLINE: 'Online', AWAY: 'Ausente', BUSY: 'Ocupado', INVISIBLE: 'Invisível' }[user.presenceStatus] || '');
   $("profile-xp").textContent = user.nextLevelXp === null ? `${fmt.format(user.xp)} XP` : `${fmt.format(user.xp)} / ${fmt.format(user.nextLevelXp)} XP`;
   $("profile-next-xp").textContent = user.nextLevelXp === null ? 'Nível Máximo' : `Faltam ${fmt.format(user.xpToNext)} XP para o próximo nível.`;
@@ -211,6 +218,12 @@ function renderPosts(posts) {
     discussion.className = 'profile-post-discussion'; discussion.textContent = `Ver post e comentários (${post._count?.comments || 0})`;
     article.append(discussion);
     if (post.featuredAt) { const mark = document.createElement('strong'); mark.textContent = '★ Destaque'; article.append(mark); }
+    if (post._count?.likes) {
+      const likers = document.createElement('button'); likers.type = 'button'; likers.className = 'post-likers';
+      likers.textContent = `Ver curtidas (${post._count.likes})`;
+      likers.addEventListener('click', () => window.PurpLikes?.open(post.id));
+      article.append(likers);
+    }
     if (viewedUser?.id !== currentUserId) {
       const like = document.createElement('button');
       like.type = 'button'; like.className = 'follow-button';
@@ -394,7 +407,11 @@ async function loadRanking(reset = false) {
       const li = document.createElement('li');
       const link = document.createElement('a'); link.className = 'ranking-user'; link.href = `/perfil.html?id=${encodeURIComponent(user.id)}`;
       if (user.avatar) { const img = document.createElement('img'); img.src = user.avatar; img.alt = ''; link.append(img); }
-      const label = document.createElement('span'); label.textContent = `#${user.position} ${user.username} · Nível ${user.level} — ${user.title} · ${fmt.format(user.points)} XP`; link.append(label); li.append(link); $('ranking-list').append(li);
+      const label = document.createElement('span'); label.textContent = `#${user.position} ${user.username}`;
+      link.append(label);
+      if (window.PurpLevel) link.append(window.PurpLevel.badge(user.level, { size: 22, title: user.title }));
+      const points = document.createElement('span'); points.textContent = window.PurpLevel ? `${user.title} · ${fmt.format(user.points)} XP` : `· Nível ${user.level} — ${user.title} · ${fmt.format(user.points)} XP`;
+      link.append(points); li.append(link); $('ranking-list').append(li);
     }
     $('ranking-more').classList.toggle('hidden', !data.hasMore);
     rankingPage += 1;
