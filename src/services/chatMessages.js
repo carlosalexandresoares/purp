@@ -1,11 +1,13 @@
 const prisma = require('../database/prisma');
 const reputation = require('./reputation');
 
-const authorSelect = { id: true, username: true, avatar: true, level: true, xp: true };
+// A cor de nome comprada na loja vem junto com o autor de cada mensagem.
+const authorSelect = { id: true, username: true, avatar: true, level: true, xp: true,
+  inventory: { where: { equipped: true, item: { type: 'NAME_COLOR' } }, take: 1, select: { item: { select: { cssToken: true } } } } };
 const replySelect = { id: true, userId: true, content: true, type: true, deletedAt: true,
   user: { select: { username: true } } };
 const messageSelect = { id: true, clientKey: true, content: true, type: true, mediaId: true,
-  createdAt: true, deletedAt: true, roomId: true, replyToId: true,
+  createdAt: true, deletedAt: true, editedAt: true, forwarded: true, roomId: true, replyToId: true,
   user: { select: authorSelect }, media: { select: { duration: true, mimeType: true } },
   replyTo: { select: replySelect }, reactions: { select: { emoji: true, userId: true } } };
 messageSelect.mentions = { select: { user: { select: { id: true, username: true } } } };
@@ -17,6 +19,7 @@ function format(message) {
     mediaId: unavailable ? null : message.mediaId,
     media: unavailable ? null : message.media,
     deleted: unavailable, replyToId: message.replyToId,
+    edited: !unavailable && Boolean(message.editedAt), forwarded: !unavailable && Boolean(message.forwarded),
     replyTo: message.replyToId ? message.replyTo ? {
       id: message.replyTo.id, user: message.replyTo.user.username,
       type: message.replyTo.type, message: message.replyTo.deletedAt ? 'Mensagem indisponível' :
@@ -27,7 +30,8 @@ function format(message) {
     reactions: message.reactions || [],
     mentions: (message.mentions || []).map(item => item.user),
     user: { id: message.user.id, username: message.user.username, avatar: message.user.avatar,
-      level: message.user.level, title: reputation.progress(message.user.xp).title },
+      level: message.user.level, title: reputation.progress(message.user.xp).title,
+      nameColor: message.user.inventory?.[0]?.item.cssToken || null },
     // Só a parte gerada pelo navegador ("<usuário>:<uuid>" no banco), para casar com a mensagem pendente.
     clientKey: message.clientKey ? message.clientKey.slice(message.clientKey.indexOf(':') + 1) : null,
     createdAt: message.createdAt.toISOString() };

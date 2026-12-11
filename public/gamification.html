@@ -10,7 +10,7 @@
   <script src="/socket.io/socket.io.js"></script>
   <script src="/script/notification-badge.js?v=3" defer></script>
   <script src="/script/avatar-frames.js?v=1"></script>
-  <script type="module" src="/script/gamification.js?v=3"></script>
+  <script type="module" src="/script/gamification.js?v=4"></script>
   <link rel="icon" type="image/png" href="/image/purp-mascot.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/image/app/apple-touch-icon.png">
@@ -21,18 +21,19 @@
   <meta name="theme-color" content="#0B0716">
   <meta name="description" content="Purp: comunidades, conversas, publicações, eventos e projeções.">
   <link rel="stylesheet" href="/style/purpverse.css?v=7">
-  <script src="/script/purpverse-shell.js?v=3"></script>
+  <script src="/script/purpverse-shell.js?v=4"></script>
 </head>
 <body class="game-page-body">
   <header class="game-topbar"><a class="game-brand" href="/index.html"><span class="pv-logo" aria-hidden="true"></span><span class="pv-brand-name">Purp</span></a><nav aria-label="Acesso rápido"><a href="/feed.html">Feed</a><a href="/perfil.html">Meu perfil</a><a href="/notifications.html" class="notification-link" aria-label="Notificações">🔔 <span class="notification-badge hidden">0</span></a></nav></header>
   <main class="game-page">
     <div class="game-hero"><div><span class="game-kicker">SUA JORNADA</span><h1>Conquistas e recompensas</h1><p>Participe das comunidades no seu ritmo. Colete moedas em missões e conquistas para personalizar seu perfil.</p></div><div class="game-balance"><span>Saldo</span><strong id="coin-balance">—</strong><small>Moedas virtuais · sem valor monetário</small></div></div>
     <p id="game-status" role="status" aria-live="polite">Carregando sua jornada...</p>
-    <nav class="game-section-nav" aria-label="Seções"><a href="#missions">Missões</a><a href="#achievements">Conquistas</a><a href="#shop">Loja</a><a href="#inventory">Inventário</a><a href="#history">Histórico</a></nav>
+    <nav class="game-section-nav" aria-label="Seções"><a href="#season">Temporada</a><a href="#missions">Missões</a><a href="#achievements">Conquistas</a><a href="#shop">Loja</a><a href="#inventory">Inventário</a><a href="#history">Histórico</a></nav>
+    <section id="season" class="game-section"><div class="game-section-heading"><div><span>TEMPORADA MENSAL</span><h2>Passe da temporada</h2></div><p>Todo XP que você ganha no mês avança a temporada. É grátis: colete as recompensas de cada nível.</p></div><p id="season-summary" class="season-summary">Carregando…</p><div class="season-bar"><span id="season-progress"></span></div><div id="season-track" class="season-track"></div></section>
     <section id="missions" class="game-section"><div class="game-section-heading"><div><span>PROGRESSO</span><h2>Missões</h2></div><p>As missões mudam diariamente e semanalmente no horário de Brasília.</p></div><div id="mission-list" class="game-grid"></div></section>
     <section id="achievements" class="game-section"><div class="game-section-heading"><div><span>GALERIA</span><h2>Conquistas e medalhas</h2></div><p>Suas medalhas continuam no perfil mesmo depois de coletar a recompensa.</p></div><div id="achievement-list" class="game-grid"></div></section>
     <section id="shop" class="game-section"><div class="game-section-heading"><div><span>PERSONALIZE</span><h2>Loja de cosméticos</h2></div><p>As compras são feitas só com moedas virtuais. Cada item pode ser adquirido uma vez.</p></div><div id="shop-list" class="game-grid"></div></section>
-    <section id="inventory" class="game-section"><div class="game-section-heading"><div><span>SEUS ITENS</span><h2>Inventário</h2></div><p>Equipe uma moldura, um título e um tema de perfil por vez.</p></div><div id="inventory-list" class="game-grid"></div></section>
+    <section id="inventory" class="game-section"><div class="game-section-heading"><div><span>SEUS ITENS</span><h2>Inventário</h2></div><p>Equipe um item de cada tipo por vez: moldura, título, tema de perfil, tema do app, cor do nome e efeito de entrada.</p></div><div id="inventory-list" class="game-grid"></div></section>
     <section id="history" class="game-section"><div class="game-section-heading"><div><span>TRANSPARÊNCIA</span><h2>Histórico de moedas</h2></div><p>Créditos e compras registrados na sua conta.</p></div><div id="coin-history" class="game-history"></div><button id="history-more" type="button" class="game-more hidden">Carregar mais transações</button></section>
   </main>
   <nav class="mobile-bottom-nav" aria-label="Navegação principal">

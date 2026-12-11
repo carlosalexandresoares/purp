@@ -1,5 +1,29 @@
 # Aplicativos Purp
 
+## Beta 27: a grande atualização (11/12/2026)
+
+**Conversas**: editar mensagens de texto por até 24 horas (aparece "editada") e encaminhar para até 5 salas ou conversas. Indicador "gravando áudio…" nas salas e nas mensagens privadas. Mensagens que falharam por falta de conexão são reenviadas sozinhas quando a conexão volta, e a mensagem de falha diz o motivo.
+
+**Mensagens privadas**: foto de visualização única (abre uma vez para quem recebeu), mensagens temporárias de 1 hora, 1 dia ou 7 dias, e exportação da conversa em texto.
+
+**Stories**: de texto (6 fundos) ou imagem, duram 24 horas. Fileira no feed, anel no avatar do perfil, lista de quem viu e resposta que chega por mensagem privada (ou como notificação quando ainda não há conversa).
+
+**Salas**: modo lento (5 s a 5 min) e palavras bloqueadas (sem diferenciar acentos nem maiúsculas); donos e coadmins não ficam sujeitos a elas. Cargos com nome e cor criados pela administração (até 20 por sala). Minijogos por comando: /dado, /moeda, /sortear, /bola8, /ppt, /numero e /ajuda, sorteados no servidor. Nas projeções, reações flutuantes e votos na playlist: a mais votada toca primeiro.
+
+**Loja e gamificação**: 5 temas do app, 5 cores de nome e 4 efeitos de entrada nas salas. Presentear itens a outra pessoa. Passe da temporada mensal com 6 níveis (100 a 2000 XP) e o título "Campeão da temporada" no último. 10 moedas a cada 7 dias seguidos de check-in. Conquistas secretas e até 3 conquistas em destaque no perfil.
+
+**Conta**: verificação em duas etapas por aplicativo autenticador (TOTP, código de 6 dígitos), lista de dispositivos conectados com opção de encerrar cada sessão ou todas as outras, sair encerra a sessão no servidor, "Ouvindo agora" no perfil e "Baixar meus dados" (JSON). Sugestões de pessoas para seguir no feed.
+
+**Windows**: status (online, ausente, ocupado, invisível) e "Não perturbe" pelo ícone da bandeja; com "Não perturbe" o app não mostra notificações. O atualizador passa a aceitar URLs do repositório `purp` e do `chat-amino-2`: desde a beta 18 o manifesto do Windows apontava para `purp` e as versões instaladas ignoravam o aviso. O manifesto volta a usar `chat-amino-2`, que o GitHub redireciona, então as versões antigas também recebem esta atualização.
+
+Correções: um erro de envio sem confirmação podia entrar em repetição sem fim no servidor; acentos quebrados na tela de mensagens privadas.
+
+As migrações `20261212000000_big_update` e `20261212000100_big_update_items` precisam ser aplicadas (`npx prisma migrate deploy`); já foram aplicadas no banco de produção.
+
+Android beta 27: 58771601 bytes, SHA-256 9993e41ce910a925e2d3306001745620b9f01f27e5fd8331324617d4e8ed0155, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.20: 106930574 bytes, SHA-256 d45bb06ca5d812b8cd1c90fc89ea1f98f73ca85409ba684782bd1ac8f9d26814, sem assinatura de código. Testes automatizados: 64 aprovados, 13 integrações opcionais ignoradas; todas as integrações ao vivo (incluindo a nova `bigUpdate.integration.test.js`) passaram contra um servidor local com o banco migrado.
+
+Publicação: [beta 27](https://github.com/carlosalexandresoares/purp/releases/tag/v0.1.0-beta.27).
+
 ## Beta 26: Purp instalável no iPhone (11/12/2026)
 
 **iPhone sem App Store**: o Purp agora é um aplicativo web instalável (PWA). No Safari, Compartilhar → **Adicionar à Tela de Início** cria o ícone do Purp, que abre em tela cheia, sem a barra do navegador. Foram adicionados `public/manifest.webmanifest`, os ícones em `public/image/app` (gerados por `scripts/generate-pwa-icons.js` a partir do mascote) e as marcações para iOS e Android em todas as páginas. O cartão do iPhone em `/downloads.html` mostra os passos e detecta se o Purp já está instalado ou se a pessoa está em outro navegador do iPhone. Em Notificações, quem abre pelo Safari sem instalar vê como instalar, porque o iOS só entrega notificações push ao Purp aberto pela Tela de Início (iOS 16.4 ou mais recente). O login do Purp instalado é separado do login no Safari. No iPhone, o Purp ainda não transmite a tela.

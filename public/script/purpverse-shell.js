@@ -10,6 +10,42 @@
   }
   syncBrowserChrome();
 
+  // Estilos dos recursos novos (stories, temas, reações...) em todas as páginas.
+  if (!document.querySelector('link[data-purp-extras]')) {
+    const extras = document.createElement('link'); extras.rel = 'stylesheet'; extras.href = '/style/purp-extras.css?v=1';
+    extras.dataset.purpExtras = '1'; document.head.append(extras);
+  }
+
+  // Tema do app comprado na loja: aplicado antes de desenhar a página e sincronizado com a conta.
+  const appThemeKey = 'purp-app-theme';
+  const APP_THEMES = ['sakura', 'ocean', 'forest', 'sunset', 'midnight-gold'];
+  function applyAppTheme(theme) {
+    if (APP_THEMES.includes(theme)) document.documentElement.dataset.appTheme = theme;
+    else delete document.documentElement.dataset.appTheme;
+  }
+  window.PurpAppTheme = { set(theme) {
+    try { if (theme) localStorage.setItem(appThemeKey, theme); else localStorage.removeItem(appThemeKey); } catch { /* sem armazenamento */ }
+    applyAppTheme(theme);
+  } };
+  applyAppTheme((() => { try { return localStorage.getItem(appThemeKey); } catch { return null; } })());
+  function syncAccount() {
+    const token = (() => { try { return localStorage.getItem('authToken'); } catch { return null; } })();
+    if (!token || window !== window.top) return;
+    fetch('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } })
+      .then(response => response.ok ? response.json() : null)
+      .then(data => {
+        if (!data?.user) return;
+        window.PurpAppTheme.set(data.user.appTheme || '');
+        if (data.user.presenceStatus) window.purpDesktop?.reportPresence?.(data.user.presenceStatus);
+      }).catch(() => {});
+    // Atalhos da bandeja do app do Windows.
+    window.purpDesktop?.onTrayAction?.(action => {
+      if (action.type !== 'presence') return;
+      fetch('/api/direct/settings', { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ presenceStatus: action.value }) }).catch(() => {});
+    });
+  }
+
   const destinations = [
     { href: '/index.html', icon: '▤', label: 'Chats', key: 'chats' },
     { href: '/index.html#communities', icon: '◎', label: 'Comunidades', key: 'communities' },
@@ -133,4 +169,5 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
   else init();
+  syncAccount();
 })();

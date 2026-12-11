@@ -1,6 +1,7 @@
 import { initDirectMedia } from './direct-media.js?v=1';
 import { soundOn, setSound, playSound } from './chat-sound.js?v=1';
 import { watchDaySeparators } from './day-separators.js?v=1';
+import { openForward, inlineEdit, messageFlags, canEdit } from './message-tools.js?v=1';
 
 const $ = id => document.getElementById(id);
 const token = localStorage.getItem('authToken');
@@ -185,13 +186,20 @@ function buildMessage(message) {
   const name = document.createElement('strong'); name.textContent = message.sender.username;
   const date = document.createElement('time'); date.textContent = time(message.createdAt);
   meta.append(name, date);
+  if (!message.deletedAt) meta.append(messageFlags({ edited: Boolean(message.editedAt), forwarded: message.forwarded }));
+  if (message.expiresAt && !message.deletedAt) {
+    const timer = document.createElement('span'); timer.className = 'pt-flag'; timer.textContent = '⏱';
+    timer.title = `Some em ${new Date(message.expiresAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}`;
+    meta.append(timer);
+  }
   if (mine && !message.deletedAt) meta.append(tickElement(message));
   element.append(meta);
   if (message.replyTo) { const quote = document.createElement('small'); quote.className = 'dm-quote'; quote.textContent = `↳ ${message.replyTo.deletedAt ? 'Mensagem excluída' : message.replyTo.content || readableType(message.replyTo)}`;
     if (message.replyTo.id) quote.addEventListener('click', () => $('dm-messages').querySelector(`[data-id="${CSS.escape(message.replyTo.id)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
     element.append(quote); }
   if (message.deletedAt) { const deleted = document.createElement('i'); deleted.textContent = 'Mensagem excluída'; element.append(deleted); }
-  else if (message.type === 'TEXT') { const text = document.createElement('p'); text.textContent = message.content; element.append(text); }
+  else if (message.type === 'TEXT') { const text = document.createElement('p'); text.className = 'dm-text'; text.textContent = message.content; element.append(text); }
+  else if (message.viewOnce) element.append(viewOnceElement(message, mine));
   else {
     const file = message.type === 'AUDIO' ? document.createElement('audio') : document.createElement('img');
     if (message.type === 'AUDIO') file.controls = true;
@@ -211,6 +219,18 @@ function buildMessage(message) {
   } else if (!message.deletedAt && !message.pending) {
     const actions = document.createElement('div'); actions.className = 'dm-message-actions';
     const respond = document.createElement('button'); respond.type = 'button'; respond.textContent = 'Responder'; respond.addEventListener('click', () => setReply(message)); actions.append(respond);
+    if (canEdit(message, mine)) {
+      const edit = document.createElement('button'); edit.type = 'button'; edit.textContent = 'Editar';
+      edit.addEventListener('click', () => inlineEdit(element.querySelector('.dm-text'), message.content, 2000, async text => {
+        await request(`/messages/${message.id}`, { method: 'PATCH', body: JSON.stringify({ content: text }) });
+      }));
+      actions.append(edit);
+    }
+    if (message.type === 'TEXT') {
+      const forward = document.createElement('button'); forward.type = 'button'; forward.textContent = 'Encaminhar';
+      forward.addEventListener('click', () => openForward({ kind: 'direct', id: message.id }, message.content));
+      actions.append(forward);
+    }
     for (const emoji of ['❤️', '😂', '👍']) {
       const react = document.createElement('button'); react.type = 'button'; react.textContent = emoji;
       const own = message.reactions?.find(item => item.userId === currentUser.id)?.emoji === emoji;
@@ -228,6 +248,36 @@ function buildMessage(message) {
   element.addEventListener('touchend', event => { if (touchX !== null && event.changedTouches[0].clientX - touchX > 65 && !message.deletedAt && !message.pending && !message.failed) setReply(message); touchX = null; });
   return element;
 }
+// Foto de visualização única: quem recebe abre uma vez em tela cheia; depois fica só o aviso.
+function viewOnceElement(message, mine) {
+  const holder = document.createElement('div'); holder.className = 'dm-view-once';
+  if (mine || message.pending || message.failed) {
+    holder.textContent = `📷 Foto de visualização única${message.pending || message.failed ? '' : message.viewed || message.viewedAt ? ' · aberta' : ' · ainda não aberta'}`;
+    return holder;
+  }
+  if (message.viewed || message.viewedAt) { holder.textContent = '📷 Foto aberta'; return holder; }
+  const button = document.createElement('button'); button.type = 'button'; button.className = 'dm-view-once-open';
+  button.textContent = '📷 Toque para ver a foto (abre só uma vez)';
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    try {
+      const response = await fetch(`/api/direct/messages/${encodeURIComponent(message.id)}/view`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).message || 'Foto indisponível.');
+      const url = URL.createObjectURL(await response.blob());
+      message.viewedAt = new Date().toISOString(); message.viewed = true;
+      const viewer = document.createElement('div'); viewer.className = 'dm-view-once-viewer'; viewer.setAttribute('role', 'dialog'); viewer.setAttribute('aria-label', 'Foto de visualização única');
+      const image = document.createElement('img'); image.src = url; image.alt = 'Foto de visualização única';
+      const hint = document.createElement('p'); hint.textContent = 'Toque para fechar. Esta foto não poderá ser aberta de novo.';
+      viewer.append(image, hint); document.body.append(viewer);
+      const close = () => { viewer.remove(); URL.revokeObjectURL(url); redraw(message); document.removeEventListener('keydown', onKey); };
+      const onKey = event => { if (event.key === 'Escape') close(); };
+      viewer.addEventListener('click', close); document.addEventListener('keydown', onKey);
+    } catch (error) { status(error.message); button.disabled = false; }
+  });
+  holder.append(button);
+  return holder;
+}
+
 const box = () => $('dm-messages');
 watchDaySeparators(box(), '.dm-message');
 const elementFor = key => box().querySelector(`[data-id="${CSS.escape(key)}"]`);
@@ -337,6 +387,7 @@ async function openConversation(conversation) {
     document.querySelector(`[data-setting="${key}"]`).textContent = labels[Number(Boolean(conversation.settings[key]))];
   }
   $('dm-input').value = drafts.get(conversation.id) || ''; autoGrow();
+  setViewOnce(false); renderDisappearing();
   messages.clear(); box().replaceChildren();
   renderList();
   status(''); await directMedia.open(conversation); await loadMessages(true);
@@ -366,11 +417,14 @@ async function deliver(temp) {
       temp.mediaId = asset.id;
     }
     const { message } = await request(`/conversations/${temp.conversationId}/messages`, { method: 'POST', body: JSON.stringify({
-      type: temp.type, content: temp.content, mediaId: temp.mediaId, replyToId: temp.replyToId, clientKey: temp.clientKey }) });
+      type: temp.type, content: temp.content, mediaId: temp.mediaId, replyToId: temp.replyToId, clientKey: temp.clientKey,
+      ...(temp.viewOnce ? { viewOnce: true } : {}) }) });
     if (selected?.id === temp.conversationId) upsertMessage({ ...message, clientKey: temp.clientKey });
     scheduleList();
   } catch (error) {
-    Object.assign(temp, { pending: false, failed: true, uploading: false });
+    // Sem conexão: a mensagem volta a ser enviada sozinha quando o chat reconectar.
+    Object.assign(temp, { pending: false, failed: true, uploading: false,
+      offline: !navigator.onLine || error instanceof TypeError || /conexão|indisponível/i.test(error.message) });
     if (selected?.id === temp.conversationId) { redraw(temp); status(error.message); }
   }
 }
@@ -383,7 +437,7 @@ function send(fields) {
 function retry(clientKey) {
   const temp = messages.get(`tmp-${clientKey}`);
   if (!temp?.failed) return;
-  Object.assign(temp, { failed: false, pending: true, uploading: Boolean(temp.file && !temp.mediaId), progress: 0 });
+  Object.assign(temp, { failed: false, pending: true, uploading: Boolean(temp.file && !temp.mediaId), progress: 0, offline: false });
   redraw(temp); status('');
   deliver(temp);
 }
@@ -398,13 +452,31 @@ function sendFile(file, type) {
   if (!selected || !file) return;
   if (type === 'IMAGE' && !IMAGE_TYPES.includes(file.type)) { status('Envie imagens PNG, JPEG ou WEBP.'); return; }
   if (type === 'IMAGE' && file.size > MAX_IMAGE_BYTES) { status('A imagem é grande demais.'); return; }
+  const viewOnce = type === 'IMAGE' && viewOnceArmed;
+  if (viewOnce) setViewOnce(false);
   send({ type, file, fileName: file.name || (type === 'AUDIO' ? 'audio.webm' : 'imagem.png'),
-    localUrl: URL.createObjectURL(file), uploading: true, progress: 0 });
+    localUrl: URL.createObjectURL(file), uploading: true, progress: 0, viewOnce });
 }
 function sendFiles(files) {
   const images = files.filter(file => IMAGE_TYPES.includes(file.type));
   if (images.length < files.length) status('Somente imagens PNG, JPEG ou WEBP podem ser enviadas aqui.');
   for (const file of images) sendFile(file, 'IMAGE');
+}
+
+/* ---------- Visualização única e mensagens temporárias ---------- */
+let viewOnceArmed = false;
+function setViewOnce(active) {
+  viewOnceArmed = active;
+  $('dm-view-once').setAttribute('aria-pressed', String(active));
+  $('dm-view-once').classList.toggle('active', active);
+  status(active ? 'A próxima foto será de visualização única.' : '');
+}
+const DISAPPEARING_LABEL = { 0: '', 3600: '1 hora', 86400: '24 horas', 604800: '7 dias' };
+function renderDisappearing() {
+  const seconds = selected?.disappearingSeconds || 0;
+  $('dm-disappearing').value = String(seconds);
+  $('dm-disappearing-note').classList.toggle('hidden', !seconds);
+  $('dm-disappearing-note').textContent = seconds ? `⏱ Mensagens temporárias ligadas: novas mensagens somem depois de ${DISAPPEARING_LABEL[seconds]}.` : '';
 }
 
 /* ---------- Digitação ---------- */
@@ -500,6 +572,8 @@ $('dm-record').addEventListener('click', async () => {
     recorder.addEventListener('stop', () => { stream.getTracks().forEach(track => track.stop()); const blob = new Blob(recordedChunks, { type: recorder.mimeType }); recorder = null;
       $('dm-record').textContent = '🎙'; sendFile(blob, 'AUDIO'); });
     recorder.start(); $('dm-record').textContent = '■'; setTimeout(() => { if (recorder?.state === 'recording') recorder.stop(); }, 120000);
+    if (selected) socket.emit('direct-typing', { conversationId: selected.id, typing: true, activity: 'recording' });
+    recorder.addEventListener('stop', () => { if (selected) socket.emit('direct-typing', { conversationId: selected.id, typing: false, activity: 'recording' }); });
   } catch (error) { status(error.message); }
 });
 $('dm-sticker-open').addEventListener('click', async () => {
@@ -562,9 +636,11 @@ function applyReceipt(conversationId, field, at) {
 socket.on('connect', () => {
   $('dm-offline').classList.add('hidden');
   if (!connectedOnce) { connectedOnce = true; return; }
-  // Reconectou: busca o que pode ter chegado enquanto estava sem conexão.
+  // Reconectou: busca o que pode ter chegado enquanto estava sem conexão e reenvia o que ficou na fila.
   loadConversations();
-  if (selected) loadMessages(true);
+  if (selected) loadMessages(true).then(() => {
+    for (const message of [...messages.values()]) if (message.failed && message.offline && message.conversationId === selected?.id) retry(message.clientKey);
+  });
 });
 socket.on('disconnect', () => $('dm-offline').classList.remove('hidden'));
 socket.on('direct-updated', scheduleList);
@@ -602,7 +678,48 @@ socket.on('direct-presence', payload => {
   if (selected?.other.id === payload.userId) { Object.assign(selected.other, payload); renderHeader(); }
   renderList();
 });
-socket.on('direct-typing', payload => { if (selected?.id === payload.conversationId) showTyping(payload.typing ? `${selected.other.username} está digitando...` : ''); });
+socket.on('direct-typing', payload => {
+  if (selected?.id !== payload.conversationId) return;
+  if (!payload.typing) { showTyping(''); return; }
+  showTyping(payload.activity === 'recording' ? `🎙 ${selected.other.username} está gravando áudio...` : `${selected.other.username} está digitando...`);
+  // Gravações longas: renova o aviso enquanto não chegar o fim.
+  if (payload.activity === 'recording') { clearTimeout(typingClearTimer); typingClearTimer = setTimeout(() => { $('dm-typing').textContent = ''; }, 5 * 60000); }
+});
+socket.on('direct-edited', payload => {
+  const message = messages.get(payload.id);
+  if (selected?.id === payload.conversationId && message) { Object.assign(message, { content: payload.content, editedAt: payload.editedAt }); redraw(message); }
+  scheduleList();
+});
+socket.on('direct-viewed', payload => {
+  const message = messages.get(payload.id);
+  if (selected?.id === payload.conversationId && message) { Object.assign(message, { viewedAt: new Date().toISOString(), viewed: true }); redraw(message); }
+});
+socket.on('direct-disappearing', payload => {
+  const conversation = conversations.find(item => item.id === payload.conversationId);
+  if (conversation) conversation.disappearingSeconds = payload.seconds;
+  if (selected?.id === payload.conversationId) {
+    selected.disappearingSeconds = payload.seconds; renderDisappearing();
+    status(payload.seconds ? `${payload.by} ligou as mensagens temporárias (${DISAPPEARING_LABEL[payload.seconds]}).` : `${payload.by} desligou as mensagens temporárias.`);
+  }
+});
+$('dm-view-once').addEventListener('click', () => setViewOnce(!viewOnceArmed));
+$('dm-disappearing').addEventListener('change', async () => {
+  if (!selected) return;
+  const seconds = Number($('dm-disappearing').value);
+  try { await request(`/conversations/${selected.id}/disappearing`, { method: 'PATCH', body: JSON.stringify({ seconds }) }); }
+  catch (error) { status(error.message); renderDisappearing(); }
+});
+$('dm-export').addEventListener('click', async () => {
+  if (!selected) return;
+  try {
+    const response = await fetch(`/api/direct/conversations/${selected.id}/export`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!response.ok) throw new Error((await response.json().catch(() => ({}))).message || 'Não foi possível exportar.');
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement('a'); link.href = url; link.download = `purp-conversa-${selected.other.username}.txt`;
+    document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+    status('Conversa exportada.');
+  } catch (error) { status(error.message); }
+});
 socket.on('account-deleted', () => { localStorage.removeItem('authToken'); location.replace('/login.html'); });
 socket.on('connect_error', error => {
   if (error.data?.code === 'AUTH_INVALID') {

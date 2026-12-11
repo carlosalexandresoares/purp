@@ -1,8 +1,12 @@
 const bcrypt = require("bcrypt");
-const jwt = require("jsonwebtoken");
 const prisma = require("../database/prisma");
 const { imageMime, imageUrl, validExternalUrl, MAX_AVATAR_BYTES, MAX_BANNER_BYTES } = require('../services/profileImage');
 const antiSpam = require('../services/antiSpam');
+const sessions = require('../services/sessions');
+const totp = require('../services/totp');
+
+const publicUser = user => ({ id: user.id, username: user.username, email: user.email, avatar: user.avatar,
+  banner: user.banner, bio: user.bio, level: user.level, xp: user.xp, isSiteAdmin: user.isSiteAdmin });
 
 async function register(req, res) {
   try {
@@ -117,7 +121,7 @@ async function login(req, res) {
         email
       },
       select: { id: true, username: true, email: true, password: true, avatar: true,
-        banner: true, bio: true, level: true, xp: true, isSiteAdmin: true }
+        banner: true, bio: true, level: true, xp: true, isSiteAdmin: true, totpEnabled: true }
     });
 
     if (!user) {
@@ -148,31 +152,19 @@ async function login(req, res) {
       });
     }
 
-    const token = jwt.sign(
-      {
-        sub: user.id
-      },
-      process.env.JWT_SECRET,
-      {
-        expiresIn: "7d"
-      }
-    );
+    // Com a verificação em duas etapas ligada, a senha só libera o pedido do código.
+    if (user.totpEnabled) {
+      return res.status(200).json({ success: true, twoFactorRequired: true,
+        ticket: sessions.twoFactorTicket(user.id), message: 'Digite o código do seu aplicativo autenticador.' });
+    }
+
+    const { token } = await sessions.issueToken(user.id, req.get('user-agent'));
 
     return res.status(200).json({
       success: true,
       message: "Login realizado com sucesso!",
       token,
-      user: {
-        id: user.id,
-        username: user.username,
-        email: user.email,
-        avatar: user.avatar,
-        banner: user.banner,
-        bio: user.bio,
-        level: user.level,
-        xp: user.xp,
-        isSiteAdmin: user.isSiteAdmin
-      }
+      user: publicUser(user)
     });
   } catch (error) {
     console.error("Erro no login:", error);
@@ -181,6 +173,26 @@ async function login(req, res) {
       success: false,
       message: "Erro interno do servidor."
     });
+  }
+}
+
+async function loginTwoFactor(req, res) {
+  try {
+    let userId;
+    try { userId = sessions.readTwoFactorTicket(req.body?.ticket); }
+    catch { return res.status(401).json({ message: 'O tempo para digitar o código acabou. Entre novamente.' }); }
+    if (!antiSpam.allowAuth(`login-2fa:${userId}`, 8, 15 * 60000))
+      return res.status(429).json({ message: 'Muitas tentativas. Aguarde antes de tentar de novo.' });
+    const user = await prisma.user.findUnique({ where: { id: userId },
+      select: { id: true, username: true, email: true, avatar: true, banner: true, bio: true, level: true, xp: true,
+        isSiteAdmin: true, totpEnabled: true, totpSecret: true } });
+    if (!user?.totpEnabled || !totp.verify(user.totpSecret, String(req.body?.code || '')))
+      return res.status(401).json({ message: 'Código incorreto.' });
+    const { token } = await sessions.issueToken(user.id, req.get('user-agent'));
+    return res.json({ success: true, message: 'Login realizado com sucesso!', token, user: publicUser(user) });
+  } catch (error) {
+    console.error('Erro na verificação em duas etapas:', error);
+    return res.status(500).json({ message: 'Erro interno do servidor.' });
   }
 }
 
@@ -201,7 +213,12 @@ async function me(req, res) {
         level: true,
         isSiteAdmin: true,
         profileVisibility: true,
-        createdAt: true
+        nowPlaying: true,
+        presenceStatus: true,
+        totpEnabled: true,
+        createdAt: true,
+        inventory: { where: { equipped: true, item: { type: { in: ['APP_THEME', 'NAME_COLOR'] } } },
+          select: { item: { select: { type: true, cssToken: true } } } }
       }
     });
 
@@ -212,9 +229,11 @@ async function me(req, res) {
       });
     }
 
+    const { inventory, ...profile } = user;
+    const equipped = type => inventory.find(entry => entry.item.type === type)?.item.cssToken || null;
     return res.status(200).json({
       success: true,
-      user
+      user: { ...profile, appTheme: equipped('APP_THEME'), nameColor: equipped('NAME_COLOR'), sessionId: req.sessionId }
     });
   } catch (error) {
     console.error("Erro ao buscar usuário:", error);
@@ -318,6 +337,7 @@ const updateProfile = async (req, res) => {
 module.exports = {
   register,
   login,
+  loginTwoFactor,
   me,
   updateProfile,
 };

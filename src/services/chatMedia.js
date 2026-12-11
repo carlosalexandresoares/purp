@@ -157,13 +157,13 @@ async function cleanupOrphans(prisma) {
   if (!configured) return;
   const abandoned = await prisma.chatAsset.findMany({ where: {
     createdAt: { lt: new Date(Date.now() - 86400000) }, messages: { none: {} },
-    sticker: { is: null }, appearances: { none: {} }, directMessages: { none: {} },
+    sticker: { is: null }, appearances: { none: {} }, directMessages: { none: {} }, stories: { none: {} },
   }, take: 50, select: { id: true, key: true } });
   for (const asset of abandoned) {
     try {
       await remove(asset.key);
       await prisma.chatAsset.deleteMany({ where: { id: asset.id, messages: { none: {} },
-        sticker: { is: null }, appearances: { none: {} }, directMessages: { none: {} } } });
+        sticker: { is: null }, appearances: { none: {} }, directMessages: { none: {} }, stories: { none: {} } } });
     } catch (error) { console.error('Falha ao limpar arquivo abandonado:', error); }
   }
 }

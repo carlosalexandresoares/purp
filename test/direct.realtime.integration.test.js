@@ -47,7 +47,7 @@ test('DM em servidor local entrega digitação, reconexão e leitura entre duas 
     const recipientSocket = await connect(recipient);
     const typing = waitEvent(recipientSocket, 'direct-typing');
     senderSocket.emit('direct-typing', { conversationId: conversation.id, typing: true });
-    assert.deepEqual(await typing, { conversationId: conversation.id, userId: sender.id, typing: true });
+    assert.deepEqual(await typing, { conversationId: conversation.id, userId: sender.id, typing: true, activity: 'typing' });
 
     recipientSocket.disconnect();
     const sent = await call(sender, `/conversations/${conversation.id}/messages`, { method: 'POST',

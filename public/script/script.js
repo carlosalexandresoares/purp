@@ -1,14 +1,15 @@
 import state from "./state.js";
 import { fetchWithTimeout } from './request-timeout.js';
 import { loadAuthenticatedUser } from "./auth.js?v=5";
-import { initializeChat } from "./chat.js?v=16";
+import { initializeChat } from "./chat.js?v=17";
 import { initializeYouTube, stopTimeUpdater } from "./youtube.js?v=10";
-import { initializeLive } from "./live.js?v=10";
+import { initializeLive } from "./live.js?v=11";
 import { initializeMiniPlayer, openSitePage } from './mini-player.js?v=9';
 import { initializeMentions } from './mentions.js?v=1';
 import { initializeCommunity, loadDiscover, loadTopics } from './community.js?v=8';
 import { initializeVoice } from './voice.js?v=4';
 import { initializeModeration, setModerationMembers } from './moderation-ui.js?v=2';
+import { renderRoomAdminExtras } from './room-admin-extras.js?v=1';
 
 const roomsScreen = document.getElementById("rooms-screen");
 const appScreen = document.getElementById("app-screen");
@@ -376,9 +377,11 @@ function renderMembers(members, role) {
 }
 
 async function loadAdmin() {
-  const { room, role, members } = await roomRequest(
+  const adminData = await roomRequest(
     `/api/rooms/${encodeURIComponent(state.roomId)}/admin`
   );
+  const { room, role, members } = adminData;
+  renderRoomAdminExtras(adminData, loadAdmin);
   document.getElementById("manage-room-name").value = room.name;
   document.getElementById("manage-room-description").value = room.description || "";
   document.getElementById("manage-room-banner").value = room.banner || "";

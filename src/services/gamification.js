@@ -2,7 +2,18 @@ const prisma = require('../database/prisma');
 const reputation = require('./reputation');
 const notifications = require('./notifications');
 
+const direct = require('./direct');
+
 const DAILY_COIN_CAP = 80;
+// Temporada mensal: XP ganho no mês libera níveis com moedas; o último dá um título exclusivo.
+const SEASON_TIERS = [
+  { tier: 1, xp: 100, coins: 10 }, { tier: 2, xp: 250, coins: 15 }, { tier: 3, xp: 500, coins: 20 },
+  { tier: 4, xp: 900, coins: 25 }, { tier: 5, xp: 1400, coins: 30 }, { tier: 6, xp: 2000, coins: 50, itemId: 'title-season-champion' },
+];
+const STREAK_BONUS_EVERY = 7;
+const STREAK_BONUS_COINS = 10;
+const MAX_FEATURED = 3;
+const problem = (message, status = 400) => Object.assign(new Error(message), { status });
 const WEEKLY_COIN_CAP = 250;
 const syncRunning = new Map();
 
@@ -22,7 +33,7 @@ function period(now = new Date()) {
 }
 
 async function metrics(userId, db = prisma) {
-  const [messages, posts, rooms, longest, likesReceived, hosted, attended, user] = await Promise.all([
+  const [messages, posts, rooms, longest, likesReceived, hosted, attended, user, stories, gifts, seasons] = await Promise.all([
     db.xpEvent.count({ where: { userId, reason: 'MESSAGE_SENT' } }),
     db.post.count({ where: { userId, sharedPostId: null } }),
     db.room.count({ where: { ownerId: userId } }),
@@ -31,11 +42,14 @@ async function metrics(userId, db = prisma) {
     db.liveSession.count({ where: { hostId: userId, status: 'ENDED' } }),
     db.eventParticipant.count({ where: { userId, attendedAt: { not: null } } }),
     db.user.findUnique({ where: { id: userId }, select: { level: true } }),
+    db.story.count({ where: { userId } }),
+    db.coinTransaction.count({ where: { userId, reason: 'GIFT' } }),
+    db.seasonClaim.count({ where: { userId, tier: SEASON_TIERS.length } }),
   ]);
   if (!user) throw new Error('Usuário não encontrado.');
   return { MESSAGES: messages, POSTS: posts, ROOMS: rooms, CHECKIN_STREAK: longest?.streak || 0,
     LIKES_RECEIVED: likesReceived, HOSTED_PROJECTIONS: hosted,
-    EVENTS_ATTENDED: attended, LEVEL: user.level };
+    EVENTS_ATTENDED: attended, LEVEL: user.level, STORIES: stories, GIFTS_SENT: gifts, SEASON_COMPLETE: seasons };
 }
 
 async function syncAchievements(userId, io) {
@@ -105,7 +119,7 @@ async function overview(userId, io) {
   const [user, achievements, unlocked, missions, claims, catalog, inventory, transactions] = await Promise.all([
     prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, coinBalance: true } }),
     prisma.achievement.findMany({ orderBy: [{ target: 'asc' }, { id: 'asc' }] }),
-    prisma.userAchievement.findMany({ where: { userId }, select: { achievementId: true, unlockedAt: true, coinsClaimedAt: true } }),
+    prisma.userAchievement.findMany({ where: { userId }, select: { achievementId: true, unlockedAt: true, coinsClaimedAt: true, featured: true } }),
     prisma.mission.findMany({ where: { active: true }, orderBy: [{ cadence: 'asc' }, { id: 'asc' }] }),
     prisma.missionClaim.findMany({ where: { userId, periodKey: { in: [current.day, current.week] } },
       select: { missionId: true, periodKey: true, claimedAt: true } }),
@@ -121,9 +135,13 @@ async function overview(userId, io) {
   return {
     balance: user.coinBalance, day: current.day, week: current.week,
     limits: { daily: DAILY_COIN_CAP, weekly: WEEKLY_COIN_CAP },
-    achievements: achievements.map(item => ({ ...item, progress: Math.min(item.target, values[item.metric] || 0),
-      unlockedAt: byAchievement.get(item.id)?.unlockedAt || null,
-      coinsClaimedAt: byAchievement.get(item.id)?.coinsClaimedAt || null })),
+    // Conquistas secretas aparecem só como "???" até serem desbloqueadas.
+    achievements: achievements.map(item => {
+      const unlock = byAchievement.get(item.id);
+      const base = item.secret && !unlock ? { ...item, title: 'Conquista secreta', description: 'Continue explorando o Purp para descobrir.',
+        medal: '❔', target: 1, progress: 0 } : { ...item, progress: Math.min(item.target, values[item.metric] || 0) };
+      return { ...base, unlockedAt: unlock?.unlockedAt || null, coinsClaimedAt: unlock?.coinsClaimedAt || null, featured: unlock?.featured || false };
+    }),
     missions: missions.map(item => { const periodKey = item.cadence === 'DAILY' ? current.day : current.week;
       return { ...item, periodKey, progress: Math.min(item.target, missionValues[item.cadence][item.metric] || 0),
         claimed: claimed.has(`${item.id}:${periodKey}`) }; }),
@@ -138,8 +156,14 @@ async function lockedUser(tx, userId) {
   return tx.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, coinBalance: true } });
 }
 
-async function credit(tx, user, amount, reason, sourceKey, now = new Date()) {
+async function credit(tx, user, amount, reason, sourceKey, now = new Date(), { capped = true } = {}) {
   if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error('Recompensa inválida.');
+  if (!capped) {
+    const balanceAfter = user.coinBalance + amount;
+    await tx.user.update({ where: { id: user.id }, data: { coinBalance: balanceAfter } });
+    await tx.coinTransaction.create({ data: { userId: user.id, amount, balanceAfter, reason, sourceKey, createdAt: now } });
+    return balanceAfter;
+  }
   const p = period(now);
   const [daily, weekly] = await Promise.all([
     tx.coinTransaction.aggregate({ where: { userId: user.id, amount: { gt: 0 },
@@ -225,9 +249,100 @@ async function equip(userId, itemId, equipped) {
   }, { maxWait: 10000, timeout: 30000 });
 }
 
+// Presenteia outra pessoa com um item da loja, pago com as moedas de quem presenteia.
+async function gift(userId, itemId, recipientName, io) {
+  const name = typeof recipientName === 'string' ? recipientName.trim().replace(/^@/, '') : '';
+  if (!name || name.length > 30) throw problem('Informe o nome de usuário de quem vai receber.');
+  const recipient = await prisma.user.findFirst({ where: { username: { equals: name, mode: 'insensitive' } }, select: { id: true, username: true } });
+  if (!recipient) throw problem('Usuário não encontrado.', 404);
+  if (recipient.id === userId) throw problem('Para você mesmo, use “Comprar”.');
+  if (await direct.blocked(userId, recipient.id)) throw problem('Não é possível presentear esta pessoa.', 403);
+  const result = await prisma.$transaction(async tx => {
+    const user = await lockedUser(tx, userId);
+    const item = await tx.cosmeticItem.findUnique({ where: { id: itemId } });
+    if (!item?.active) throw problem('Item indisponível.', 404);
+    if (await tx.userInventory.findUnique({ where: { userId_itemId: { userId: recipient.id, itemId } } }))
+      throw problem(`${recipient.username} já tem este item.`, 409);
+    if (user.coinBalance < item.price) throw problem('Saldo insuficiente.', 409);
+    const balance = user.coinBalance - item.price;
+    await tx.user.update({ where: { id: userId }, data: { coinBalance: balance } });
+    await tx.userInventory.create({ data: { userId: recipient.id, itemId } });
+    await tx.coinTransaction.create({ data: { userId, amount: -item.price, balanceAfter: balance,
+      reason: 'GIFT', sourceKey: `gift:${userId}:${recipient.id}:${itemId}` } });
+    const sender = await tx.user.findUnique({ where: { id: userId }, select: { username: true } });
+    return { balance, item, sender };
+  }, { maxWait: 10000, timeout: 30000 });
+  void notifications.publish({ recipientId: recipient.id, actorId: userId, kind: 'GIFT_RECEIVED',
+    sourceKey: `gift:${userId}:${recipient.id}:${itemId}`, title: 'Você ganhou um presente! 🎁',
+    body: `${result.sender.username} te deu ${result.item.title}. Equipe no seu inventário.`, href: '/gamification.html#inventory', io,
+  }).catch(error => console.error('Falha na notificação de presente:', error));
+  void syncAchievements(userId, io).catch(error => console.error('Falha ao conferir conquistas:', error));
+  return { gifted: true, balance: result.balance, recipient: recipient.username };
+}
+
+function seasonWindow(now = new Date()) {
+  const local = new Date(now.getTime() - 3 * 3600000);
+  const year = local.getUTCFullYear(); const month = local.getUTCMonth();
+  const start = new Date(Date.UTC(year, month, 1, 3)); const end = new Date(Date.UTC(year, month + 1, 1, 3));
+  return { key: `${year}-${String(month + 1).padStart(2, '0')}`, start, end };
+}
+
+async function season(userId, now = new Date()) {
+  const window = seasonWindow(now);
+  const [earned, claims] = await Promise.all([
+    prisma.xpEvent.aggregate({ where: { userId, amount: { gt: 0 }, createdAt: { gte: window.start, lt: window.end } }, _sum: { amount: true } }),
+    prisma.seasonClaim.findMany({ where: { userId, season: window.key }, select: { tier: true } }),
+  ]);
+  const xp = earned._sum.amount || 0;
+  const claimed = new Set(claims.map(item => item.tier));
+  return { season: window.key, endsAt: window.end, xp,
+    tiers: SEASON_TIERS.map(item => ({ ...item, reached: xp >= item.xp, claimed: claimed.has(item.tier) })) };
+}
+
+async function claimSeason(userId, tierNumber, io) {
+  const tier = SEASON_TIERS.find(item => item.tier === Number(tierNumber));
+  if (!tier) throw problem('Nível da temporada inválido.', 404);
+  const current = await season(userId);
+  if (current.xp < tier.xp) throw problem('Você ainda não alcançou este nível da temporada.', 409);
+  const result = await prisma.$transaction(async tx => {
+    const user = await lockedUser(tx, userId);
+    if (await tx.seasonClaim.findUnique({ where: { userId_season_tier: { userId, season: current.season, tier: tier.tier } } }))
+      throw problem('Recompensa já coletada.', 409);
+    await tx.seasonClaim.create({ data: { userId, season: current.season, tier: tier.tier } });
+    const balance = await credit(tx, user, tier.coins, 'SEASON', `season:${userId}:${current.season}:${tier.tier}`, new Date(), { capped: false });
+    if (tier.itemId && await tx.cosmeticItem.findUnique({ where: { id: tier.itemId }, select: { id: true } }))
+      await tx.userInventory.createMany({ data: [{ userId, itemId: tier.itemId }], skipDuplicates: true });
+    return { claimed: true, balance, item: tier.itemId || null };
+  }, { maxWait: 10000, timeout: 30000 });
+  void syncAchievements(userId, io).catch(error => console.error('Falha ao conferir conquistas:', error));
+  return result;
+}
+
+// Bônus de moedas a cada 7 dias seguidos de check-in. Não conta para o limite diário.
+async function streakBonus(userId, streak) {
+  if (!streak || streak % STREAK_BONUS_EVERY !== 0) return null;
+  return prisma.$transaction(async tx => {
+    const user = await lockedUser(tx, userId);
+    const key = `streak:${userId}:${period().day}`;
+    if (await tx.coinTransaction.findUnique({ where: { sourceKey: key }, select: { id: true } })) return null;
+    const balance = await credit(tx, user, STREAK_BONUS_COINS, 'STREAK_BONUS', key, new Date(), { capped: false });
+    return { coins: STREAK_BONUS_COINS, balance };
+  }, { maxWait: 10000, timeout: 30000 });
+}
+
+// Escolhe até 3 conquistas para a vitrine do perfil.
+async function feature(userId, achievementId, featured) {
+  const unlock = await prisma.userAchievement.findUnique({ where: { userId_achievementId: { userId, achievementId } } });
+  if (!unlock) throw problem('Conquista ainda bloqueada.', 404);
+  if (featured && !unlock.featured && await prisma.userAchievement.count({ where: { userId, featured: true } }) >= MAX_FEATURED)
+    throw problem(`A vitrine mostra até ${MAX_FEATURED} conquistas. Tire uma antes de colocar outra.`, 409);
+  await prisma.userAchievement.update({ where: { userId_achievementId: { userId, achievementId } }, data: { featured: Boolean(featured) } });
+  return { featured: Boolean(featured) };
+}
+
 async function showcase(userId) {
   const [achievements, equipped] = await Promise.all([
-    prisma.userAchievement.findMany({ where: { userId }, orderBy: { unlockedAt: 'desc' }, take: 3,
+    prisma.userAchievement.findMany({ where: { userId }, orderBy: [{ featured: 'desc' }, { unlockedAt: 'desc' }], take: 3,
       select: { unlockedAt: true, achievement: { select: { id: true, title: true, medal: true } } } }),
     prisma.userInventory.findMany({ where: { userId, equipped: true },
       select: { item: { select: { id: true, type: true, title: true, cssToken: true } } } }),
@@ -235,5 +350,5 @@ async function showcase(userId) {
   return { achievements, equipped: equipped.map(entry => entry.item) };
 }
 
-module.exports = { DAILY_COIN_CAP, WEEKLY_COIN_CAP, period, metrics, missionProgress, syncAchievements,
-  overview, claimMission, claimAchievement, purchase, equip, showcase };
+module.exports = { DAILY_COIN_CAP, WEEKLY_COIN_CAP, SEASON_TIERS, period, metrics, missionProgress, syncAchievements,
+  overview, claimMission, claimAchievement, purchase, equip, showcase, gift, season, seasonWindow, claimSeason, streakBonus, feature };

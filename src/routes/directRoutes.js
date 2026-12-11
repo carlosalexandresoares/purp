@@ -140,7 +140,7 @@ router.get('/conversations', async (req, res) => {
       ], status: { not: 'DECLINED' },
       settings: archived ? { some: { userId: req.userId, archived: true } } : { none: { userId: req.userId, archived: true } },
     }, orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }], skip: (page - 1) * 50, take: 51, select: {
-      id: true, status: true, requesterId: true, userAId: true, userBId: true, updatedAt: true,
+      id: true, status: true, requesterId: true, userAId: true, userBId: true, updatedAt: true, disappearingSeconds: true,
       userA: { select: { id: true, username: true, avatar: true, presenceStatus: true, statusText: true, lastSeenAt: true } },
       userB: { select: { id: true, username: true, avatar: true, presenceStatus: true, statusText: true, lastSeenAt: true } },
       settings: { where: { userId: req.userId }, select: { muted: true, pinned: true, archived: true } },
@@ -153,7 +153,7 @@ router.get('/conversations', async (req, res) => {
     }, _count: { _all: true } }) : [];
     const unreadMap = new Map(unread.map(item => [item.conversationId, item._count._all]));
     const conversations = rows.slice(0, 50).map(item => ({
-      id: item.id, status: item.status, incomingRequest: item.status === 'PENDING' && item.requesterId !== req.userId,
+      id: item.id, status: item.status, disappearingSeconds: item.disappearingSeconds, incomingRequest: item.status === 'PENDING' && item.requesterId !== req.userId,
       outgoingRequest: item.status === 'PENDING' && item.requesterId === req.userId,
       other: presence.publicOther(io, item.userAId === req.userId ? item.userB : item.userA),
       settings: item.settings[0] || { muted: false, pinned: false, archived: false },
@@ -282,6 +282,8 @@ router.post('/conversations/:id/messages', async (req, res) => {
     const recipient = await prisma.user.findUnique({ where: { id: direct.otherId(conversation, req.userId) }, select: { id: true, directPrivacy: true } });
     if (!recipient || !await direct.canRequest(req.userId, recipient)) throw problem('Este usuário não recebe mensagens suas.', 403);
     const { type = 'TEXT', mediaId, replyToId } = req.body || {};
+    const viewOnce = req.body?.viewOnce === true;
+    if (viewOnce && type !== 'IMAGE') throw problem('Só fotos podem ser de visualização única.');
     const content = typeof req.body?.content === 'string' ? req.body.content.trim() : '';
     if (!['TEXT', 'AUDIO', 'STICKER', 'IMAGE'].includes(type)) throw problem('Tipo inválido.');
     if ((type === 'TEXT' && (!content || content.length > 2000)) || (type !== 'TEXT' && content)) throw problem('Conteúdo inválido.');
@@ -304,7 +306,8 @@ router.post('/conversations/:id/messages', async (req, res) => {
       message = await prisma.$transaction(async tx => {
         const created = await tx.directMessage.create({ data: { conversationId: conversation.id, senderId: req.userId,
           clientKey: clientKey ? storedKey(req.userId, clientKey) : null,
-          type, content, mediaId: type === 'TEXT' ? null : mediaId, replyToId: replyToId || null,
+          type, content, mediaId: type === 'TEXT' ? null : mediaId, replyToId: replyToId || null, viewOnce,
+          expiresAt: conversation.disappearingSeconds ? new Date(Date.now() + conversation.disappearingSeconds * 1000) : null,
           deliveredAt: online ? new Date() : null }, select: direct.messageSelect });
         await tx.directConversation.update({ where: { id: conversation.id }, data: { updatedAt: new Date() } });
         return created;
@@ -339,6 +342,80 @@ router.delete('/messages/:id', async (req, res) => {
     res.json({ deleted: true });
   } catch (error) { fail(res, error); }
 });
+// Editar o texto da própria mensagem nas primeiras 24 horas.
+router.patch('/messages/:id', async (req, res) => {
+  try {
+    const content = typeof req.body?.content === 'string' ? req.body.content.trim() : '';
+    if (!content || content.length > 2000) throw problem('A mensagem precisa ter de 1 a 2000 caracteres.');
+    const message = await prisma.directMessage.findUnique({ where: { id: req.params.id },
+      select: { senderId: true, conversationId: true, type: true, deletedAt: true, createdAt: true, forwarded: true, content: true } });
+    if (!message || message.senderId !== req.userId || message.deletedAt) throw problem('Mensagem indisponível.', 403);
+    if (message.type !== 'TEXT' || message.forwarded) throw problem('Só mensagens de texto escritas por você podem ser editadas.');
+    if (Date.now() - message.createdAt.getTime() > 24 * 60 * 60 * 1000) throw problem('Mensagens só podem ser editadas nas primeiras 24 horas.');
+    const conversation = await direct.access(req.userId, message.conversationId);
+    if (!conversation) throw problem('Mensagem indisponível.', 403);
+    if (await direct.blocked(conversation.userAId, conversation.userBId)) throw problem('Conversa bloqueada.', 403);
+    if (content === message.content) return res.json({ edited: false });
+    const updated = await prisma.directMessage.update({ where: { id: req.params.id }, data: { content, editedAt: new Date() },
+      select: { id: true, content: true, editedAt: true } });
+    notify(req, conversation, 'direct-edited', { id: updated.id, conversationId: conversation.id, content: updated.content, editedAt: updated.editedAt });
+    res.json({ edited: true, ...updated });
+  } catch (error) { fail(res, error); }
+});
+
+// Abre uma foto de visualização única. Só quem recebeu pode abrir, e só uma vez.
+router.post('/messages/:id/view', async (req, res) => {
+  try {
+    const message = await prisma.directMessage.findUnique({ where: { id: req.params.id },
+      select: { id: true, senderId: true, conversationId: true, viewOnce: true, viewedAt: true, deletedAt: true,
+        media: { select: { key: true, mimeType: true } } } });
+    const conversation = message && await direct.access(req.userId, message.conversationId);
+    if (!conversation || !message.viewOnce || message.deletedAt) throw problem('Foto indisponível.', 404);
+    if (message.senderId === req.userId) throw problem('A foto de visualização única só abre para quem recebeu.', 403);
+    if (!message.media) throw problem('Foto indisponível.', 410);
+    const claimed = await prisma.directMessage.updateMany({ where: { id: message.id, viewedAt: null }, data: { viewedAt: new Date() } });
+    if (!claimed.count) throw problem('Esta foto já foi aberta.', 410);
+    const data = await media.get(message.media.key);
+    notify(req, conversation, 'direct-viewed', { id: message.id, conversationId: conversation.id });
+    res.set({ 'Content-Type': message.media.mimeType, 'Content-Length': String(data.length),
+      'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    res.end(data);
+  } catch (error) { fail(res, error); }
+});
+
+// Mensagens temporárias: novas mensagens somem depois do tempo escolhido (0 desliga).
+router.patch('/conversations/:id/disappearing', async (req, res) => {
+  try {
+    const conversation = await allowed(req, res); if (!conversation) return;
+    const seconds = Number(req.body?.seconds);
+    if (!direct.DISAPPEARING_OPTIONS.includes(seconds)) throw problem('Tempo inválido.');
+    if (conversation.status !== 'ACTIVE') throw problem('Aceite a conversa antes de mudar esta opção.', 403);
+    await prisma.directConversation.update({ where: { id: conversation.id }, data: { disappearingSeconds: seconds } });
+    const user = await prisma.user.findUnique({ where: { id: req.userId }, select: { username: true } });
+    notify(req, conversation, 'direct-disappearing', { conversationId: conversation.id, seconds, by: user.username });
+    res.json({ seconds });
+  } catch (error) { fail(res, error); }
+});
+
+// Exporta a conversa como texto simples.
+router.get('/conversations/:id/export', async (req, res) => {
+  try {
+    const conversation = await allowed(req, res); if (!conversation) return;
+    const rows = await prisma.directMessage.findMany({ where: { conversationId: conversation.id, deletedAt: null },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: 50000,
+      select: { type: true, content: true, createdAt: true, editedAt: true, forwarded: true, viewOnce: true, sender: { select: { username: true } } } });
+    const label = { AUDIO: '[áudio]', STICKER: '[figurinha]', IMAGE: '[imagem]' };
+    const lines = rows.map(row => {
+      const at = row.createdAt.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+      const text = row.type === 'TEXT' ? row.content : row.viewOnce ? '[foto de visualização única]' : label[row.type];
+      return `[${at}] ${row.sender.username}: ${row.forwarded ? '(encaminhada) ' : ''}${text}${row.editedAt ? ' (editada)' : ''}`;
+    });
+    res.set({ 'Content-Type': 'text/plain; charset=utf-8',
+      'Content-Disposition': `attachment; filename="purp-conversa-${new Date().toISOString().slice(0, 10)}.txt"` });
+    res.send(`Conversa exportada do Purp em ${new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}\n\n${lines.join('\n')}\n`);
+  } catch (error) { fail(res, error); }
+});
+
 router.put('/messages/:id/reaction', async (req, res) => {
   try {
     const message = await prisma.directMessage.findUnique({ where: { id: req.params.id }, select: { conversationId: true, deletedAt: true } });
@@ -382,7 +459,7 @@ router.get('/media/:id', async (req, res) => {
       key: true, kind: true, mimeType: true,
     } });
     if (!asset) return res.sendStatus(404);
-    const visible = await prisma.directMessage.findFirst({ where: { mediaId: req.params.id, deletedAt: null,
+    const visible = await prisma.directMessage.findFirst({ where: { mediaId: req.params.id, deletedAt: null, viewOnce: false,
       conversation: { OR: [{ userAId: req.userId }, { userBId: req.userId }] } }, select: { id: true } });
     if (!visible) return res.sendStatus(403);
     const data = await media.get(asset.key);

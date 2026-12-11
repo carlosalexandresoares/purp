@@ -5,6 +5,10 @@ const auth = require('../middleware/authMiddleware');
 const chat = require('../services/chatMessages');
 const media = require('../services/chatMedia');
 const { isSiteAdmin } = require('../middleware/siteAdmin');
+const roomRules = require('../services/roomRules');
+const forwarding = require('../services/forwarding');
+
+const EDIT_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 const router = express.Router();
 router.use(auth);
@@ -84,6 +88,40 @@ router.delete('/messages/:id', async (req, res) => {
     }
     res.json({ deleted: true });
   } catch (error) { fail(res, error, 'Não foi possível excluir a mensagem.'); }
+});
+
+// Editar o texto da própria mensagem nas primeiras 24 horas.
+router.patch('/messages/:id', async (req, res) => {
+  try {
+    const content = typeof req.body?.content === 'string' ? req.body.content.trim() : '';
+    if (!content || content.length > 1000) return res.status(400).json({ message: 'A mensagem precisa ter de 1 a 1000 caracteres.' });
+    const message = await prisma.message.findUnique({ where: { id: req.params.id },
+      select: { userId: true, roomId: true, type: true, deletedAt: true, createdAt: true, content: true, forwarded: true } });
+    if (!message || message.userId !== req.userId || message.deletedAt) return res.status(403).json({ message: 'Você só pode editar suas mensagens.' });
+    if (message.type !== 'TEXT' || message.forwarded) return res.status(400).json({ message: 'Só mensagens de texto escritas por você podem ser editadas.' });
+    if (Date.now() - message.createdAt.getTime() > EDIT_WINDOW_MS) return res.status(400).json({ message: 'Mensagens só podem ser editadas nas primeiras 24 horas.' });
+    if (content === message.content) return res.json({ edited: false });
+    const membership = await prisma.roomMember.findUnique({ where: { userId_roomId: { userId: req.userId, roomId: message.roomId } }, select: { role: true } });
+    if (!membership) return res.status(403).json({ message: 'Você não participa mais desta sala.' });
+    const words = (await roomRules.load(message.roomId)).words;
+    if (!['OWNER', 'CO_ADMIN'].includes(membership.role) && !await isSiteAdmin(req.userId) && roomRules.containsBlocked(words, content))
+      return res.status(400).json({ message: 'Sua mensagem tem uma palavra bloqueada nesta comunidade.' });
+    const updated = await prisma.message.update({ where: { id: req.params.id }, data: { content, editedAt: new Date() },
+      select: { id: true, content: true, editedAt: true } });
+    req.app.get('io').to(message.roomId).emit('chat-message-edited', { id: updated.id, roomId: message.roomId,
+      message: updated.content, editedAt: updated.editedAt });
+    res.json({ edited: true, message: updated.content, editedAt: updated.editedAt });
+  } catch (error) { fail(res, error, 'Não foi possível editar a mensagem.'); }
+});
+
+// Encaminhar uma mensagem de texto para até 5 salas ou conversas privadas.
+router.get('/forward-targets', async (req, res) => {
+  try { res.json(await forwarding.targets(req.userId)); }
+  catch (error) { fail(res, error, 'Não foi possível carregar os destinos.'); }
+});
+router.post('/forward', async (req, res) => {
+  try { res.json({ results: await forwarding.forward(req.app.get('io'), req.userId, req.body?.source, req.body?.targets) }); }
+  catch (error) { fail(res, error, 'Não foi possível encaminhar.'); }
 });
 
 router.put('/messages/:id/reaction', async (req, res) => {

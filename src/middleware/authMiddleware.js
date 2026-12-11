@@ -1,5 +1,5 @@
 const jwt = require("jsonwebtoken");
-const prisma = require("../database/prisma");
+const sessions = require("../services/sessions");
 
 async function authMiddleware(req, res, next) {
   const authorization = req.headers.authorization;
@@ -21,25 +21,17 @@ async function authMiddleware(req, res, next) {
   }
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const session = await sessions.verifyToken(token);
 
-    if (typeof decoded.sub !== "string" || !decoded.sub) {
-      return res.status(401).json({ success: false, message: "Token inválido." });
-    }
-
-    const user = await prisma.user.findUnique({
-      where: { id: decoded.sub },
-      select: { id: true },
-    });
-
-    if (!user) {
+    if (!session) {
       return res.status(401).json({
         success: false,
-        message: "Conta não encontrada. Entre novamente.",
+        message: "Sessão encerrada. Entre novamente.",
       });
     }
 
-    req.userId = user.id;
+    req.userId = session.userId;
+    req.sessionId = session.sid;
 
     return next();
   } catch (error) {

@@ -24,6 +24,9 @@ let mainWindow;
 let tray;
 let localOrigin;
 let quitting = false;
+// Atalhos da bandeja: "Não perturbe" silencia avisos; o status muda pela página aberta.
+let doNotDisturb = false;
+let presence = 'ONLINE';
 let lastUpdatePromptAt = 0;
 
 async function checkForUpdates() {
@@ -35,7 +38,7 @@ async function checkForUpdates() {
     if (!response.ok) return;
     const release = await response.json();
     if (!/^\d+\.\d+\.\d+$/.test(release.version) ||
-        !/^https:\/\/github\.com\/carlosalexandresoares\/chat-amino-2\/releases\/download\//.test(release.downloadUrl)) return;
+        !/^https:\/\/github\.com\/carlosalexandresoares\/(chat-amino-2|purp)\/releases\/download\//.test(release.downloadUrl)) return;
     const installed = app.getVersion().split('.').map(Number);
     const available = release.version.split('.').map(Number);
     const newer = available.findIndex((part, index) => part !== installed[index]);
@@ -174,18 +177,40 @@ app.whenReady().then(async () => {
   }
   tray = new Tray(icon);
   tray.setToolTip('Purp');
+  buildTrayMenu();
+  tray.on('double-click', () => { mainWindow.show(); mainWindow.focus(); });
+});
+
+function sendTrayAction(action) {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('purp:tray-action', action);
+}
+function buildTrayMenu() {
+  if (!tray) return;
+  const statuses = [['ONLINE', 'Online'], ['AWAY', 'Ausente'], ['BUSY', 'Ocupado'], ['INVISIBLE', 'Invisível']];
+  tray.setToolTip(doNotDisturb ? 'Purp · Não perturbe' : 'Purp');
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Abrir Purp', click: () => { mainWindow.show(); mainWindow.focus(); } },
+    { type: 'separator' },
+    { label: 'Meu status', submenu: statuses.map(([value, label]) => ({ label, type: 'radio', checked: presence === value,
+      click: () => { presence = value; sendTrayAction({ type: 'presence', value }); buildTrayMenu(); } })) },
+    { label: 'Não perturbe (silenciar avisos)', type: 'checkbox', checked: doNotDisturb,
+      click: item => { doNotDisturb = item.checked; buildTrayMenu(); } },
+    { type: 'separator' },
     { label: 'Sair', click: () => { quitting = true; app.quit(); } },
   ]));
-  tray.on('double-click', () => { mainWindow.show(); mainWindow.focus(); });
+}
+
+// A página informa o status atual para a bandeja ficar marcada certo.
+ipcMain.on('purp:presence', (event, value) => {
+  if (event.sender !== mainWindow?.webContents || !['ONLINE', 'AWAY', 'BUSY', 'INVISIBLE'].includes(value)) return;
+  if (presence !== value) { presence = value; buildTrayMenu(); }
 });
 
 ipcMain.on('purp:notification', (event, data) => {
   if (event.sender !== mainWindow?.webContents || !event.sender.getURL().startsWith(localOrigin) ||
       !data || typeof data.title !== 'string' || typeof data.body !== 'string' ||
       typeof data.href !== 'string' || !/^\/(?!\/)[^\\\r\n]*$/.test(data.href)) return;
-  if (mainWindow.isFocused()) return;
+  if (mainWindow.isFocused() || doNotDisturb) return;
   const notice = new Notification({ title: data.title.slice(0, 120), body: data.body.slice(0, 240), icon });
   notice.on('click', () => { mainWindow.show(); mainWindow.focus(); mainWindow.loadURL(`${localOrigin}${data.href}`); });
   notice.show();

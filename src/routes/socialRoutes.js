@@ -22,7 +22,7 @@ async function profile(req, res) {
     let user;
     try {
       user = await prisma.user.findUnique({ where: { id: req.params.id },
-        select: { ...profileSelect, presenceStatus: true, statusText: true } });
+        select: { ...profileSelect, presenceStatus: true, statusText: true, nowPlaying: true } });
     } catch (error) {
       if (error.code !== 'P2022') throw error;
       user = await prisma.user.findUnique({ where: { id: req.params.id }, select: profileSelect });
@@ -34,12 +34,14 @@ async function profile(req, res) {
     const follow = req.userId === user.id ? null : await prisma.follow.findUnique({
       where: { followerId_followedId: { followerId: req.userId, followedId: user.id } },
     });
-    const [rank, checkin, moderator, blocked] = await Promise.all([
+    const [rank, checkin, moderator, blocked, activeStory] = await Promise.all([
       prisma.user.count({ where: { OR: [{ xp: { gt: user.xp } }, { xp: user.xp, id: { lt: user.id } }] } }),
       reputation.checkinStatus(user.id),
       prisma.roomMember.findMany({ where: { userId: req.userId, role: { in: ['OWNER', 'CO_ADMIN'] } }, select: { roomId: true } }),
       prisma.userBlock.findUnique({ where: { blockerId_blockedId: { blockerId: req.userId, blockedId: user.id } }, select: { blockerId: true } })
         .catch(error => { if (error.code === 'P2021') return null; throw error; }),
+      prisma.story.findFirst({ where: { userId: user.id, expiresAt: { gt: new Date() } }, select: { id: true } })
+        .catch(error => { if (['P2021', 'P2022'].includes(error.code)) return null; throw error; }),
     ]);
     res.json({
       user: {
@@ -53,6 +55,7 @@ async function profile(req, res) {
         isFollowing: Boolean(follow),
         isSelf: req.userId === user.id,
         isBlockedByMe: Boolean(blocked),
+        hasStory: Boolean(activeStory),
         presenceStatus: user.presenceStatus === 'INVISIBLE' && req.userId !== user.id ? null : user.presenceStatus,
         statusText: user.presenceStatus === 'INVISIBLE' && req.userId !== user.id ? null : user.statusText,
         _count: undefined,
@@ -63,6 +66,49 @@ async function profile(req, res) {
     res.status(500).json({ message: "Não foi possível carregar o perfil." });
   }
 }
+
+// Sugestões de amizade: amigos de quem você segue e gente das suas comunidades.
+router.get('/people/suggestions', async (req, res) => {
+  try {
+    const me = req.userId;
+    const [following, rooms, blocks] = await Promise.all([
+      prisma.follow.findMany({ where: { followerId: me }, take: 500, select: { followedId: true } }),
+      prisma.roomMember.findMany({ where: { userId: me }, take: 100, select: { roomId: true } }),
+      prisma.userBlock.findMany({ where: { OR: [{ blockerId: me }, { blockedId: me }] }, select: { blockerId: true, blockedId: true } }),
+    ]);
+    const exclude = new Set([me, ...following.map(item => item.followedId), ...blocks.flatMap(item => [item.blockerId, item.blockedId])]);
+    const followingIds = following.map(item => item.followedId);
+    const roomIds = rooms.map(item => item.roomId).filter(id => id !== 'geral');
+    const [friendsOfFriends, roommates] = await Promise.all([
+      followingIds.length ? prisma.follow.groupBy({ by: ['followedId'], where: { followerId: { in: followingIds }, followedId: { notIn: [...exclude] } },
+        _count: { _all: true }, orderBy: { _count: { followedId: 'desc' } }, take: 60 }) : [],
+      roomIds.length ? prisma.roomMember.groupBy({ by: ['userId'], where: { roomId: { in: roomIds }, userId: { notIn: [...exclude] } },
+        _count: { _all: true }, orderBy: { _count: { userId: 'desc' } }, take: 60 }) : [],
+    ]);
+    const scores = new Map();
+    const bump = (id, field, count) => { const entry = scores.get(id) || { mutual: 0, rooms: 0 }; entry[field] = count; scores.set(id, entry); };
+    for (const row of friendsOfFriends) bump(row.followedId, 'mutual', row._count._all);
+    for (const row of roommates) bump(row.userId, 'rooms', row._count._all);
+    let ranked = [...scores].map(([id, entry]) => ({ id, ...entry, score: entry.mutual * 2 + entry.rooms }))
+      .sort((a, b) => b.score - a.score).slice(0, 12);
+    // Conta nova, sem conexões: sugere quem está mais ativo no Purp.
+    if (!ranked.length) ranked = (await prisma.user.findMany({ where: { id: { notIn: [...exclude] }, profileVisibility: 'PUBLIC' },
+      orderBy: [{ xp: 'desc' }], take: 8, select: { id: true } })).map(item => ({ id: item.id, mutual: 0, rooms: 0, popular: true }));
+    const users = await prisma.user.findMany({ where: { id: { in: ranked.map(item => item.id) } },
+      select: { id: true, username: true, avatar: true, level: true, bio: true } });
+    const byId = new Map(users.map(user => [user.id, user]));
+    res.json({ suggestions: ranked.filter(item => byId.has(item.id)).map(item => {
+      const reasons = [];
+      if (item.mutual) reasons.push(item.mutual === 1 ? '1 conexão em comum' : `${item.mutual} conexões em comum`);
+      if (item.rooms) reasons.push(item.rooms === 1 ? '1 comunidade em comum' : `${item.rooms} comunidades em comum`);
+      if (item.popular) reasons.push('Ativo no Purp');
+      return { ...byId.get(item.id), reason: reasons.join(' · ') };
+    }) });
+  } catch (error) {
+    console.error('Erro nas sugestões de amizade:', error);
+    res.status(500).json({ message: 'Não foi possível carregar sugestões.' });
+  }
+});
 
 router.get("/users/:id", profile);
 

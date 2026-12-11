@@ -65,3 +65,29 @@ textarea { min-height: 116px; padding: 13px; resize: vertical; line-height: 1.5;
   .form-footer { align-items: stretch; flex-direction: column; }
   .save-button { width: 100%; }
 }
+
+/* Ouvindo agora e segurança da conta */
+.account-card { margin-top: 18px; padding-bottom: 24px; }
+.account-card > h3 { margin: 22px 28px 8px; color: #f2edff; font-size: 15px; }
+.account-card > p, .account-card > button, .account-card > form, .account-card > div:not(.heading) { margin-left: 28px; margin-right: 28px; }
+.account-help { color: #aebbd2; font-size: 13px; }
+.account-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.account-row input { flex: 1 1 160px; width: auto; padding: 11px 12px; border: 1px solid #4c5270; border-radius: 10px; background: #141b2e; color: #fff; font-size: 13px; }
+.account-card button { padding: 10px 16px; border: 0; border-radius: 10px; background: #c8aaff; color: #26163e; font-size: 13px; font-weight: 800; cursor: pointer; }
+.account-card button:disabled { opacity: .6; cursor: wait; }
+.account-card button.account-secondary { background: #2a3150; color: #e1def1; }
+.account-card button.account-danger { background: #5b2433; color: #ffd6d1; }
+.account-box { margin-top: 10px; padding: 14px; border: 1px solid #3e4560; border-radius: 12px; background: #11172a; color: #d8def0; font-size: 13px; }
+.account-box p { margin: 0 0 8px; }
+.account-box a { color: #d9c2ff; }
+.account-secret { display: block; margin: 4px 0 12px; padding: 10px; border-radius: 8px; background: #0b1020; color: #fff; font-size: 15px; letter-spacing: 2px; word-break: break-all; user-select: all; }
+.session-list { display: grid; gap: 8px; margin-bottom: 10px; }
+.session-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid #3e4560; border-radius: 10px; background: #11172a; }
+.session-item strong { display: block; color: #fff; font-size: 13px; }
+.session-item small { color: #aebbd2; font-size: 12px; }
+.session-item .session-current { color: #b8efc8; font-weight: 800; }
+.hidden { display: none !important; }
+@media (max-width: 640px) {
+  .account-card { min-height: 0; margin-top: 10px; }
+  .account-card > h3, .account-card > p, .account-card > button, .account-card > form, .account-card > div:not(.heading) { margin-left: 16px; margin-right: 16px; }
+}

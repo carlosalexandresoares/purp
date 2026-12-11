@@ -111,6 +111,7 @@ function renderProfile(user) {
   $("profile-banner").style.backgroundImage = user.banner
     ? `url("${user.banner.replaceAll('"', '%22')}")` : "";
   updateAvatar(user);
+  renderStoryAndMusic(user);
   $("profile-email").classList.add("hidden");
   $("edit-profile-button").classList.toggle("hidden", !user.isSelf);
   postForm.classList.toggle("hidden", !user.isSelf);
@@ -128,6 +129,28 @@ function renderProfile(user) {
   followButton.textContent = user.isFollowing ? "Seguindo" : "Seguir";
   followButton.classList.toggle("following", user.isFollowing);
 }
+// Anel colorido no avatar quando há story ativo (toque para assistir) e "Ouvindo agora".
+function renderStoryAndMusic(user) {
+  const wrap = $('profile-avatar-wrap');
+  wrap.classList.toggle('st-has-story', Boolean(user.hasStory));
+  wrap.setAttribute('role', user.hasStory ? 'button' : 'presentation');
+  wrap.tabIndex = user.hasStory ? 0 : -1;
+  wrap.setAttribute('aria-label', user.hasStory ? `Ver story de ${user.username}` : '');
+  if (!wrap.dataset.storyBound) {
+    wrap.dataset.storyBound = '1';
+    const open = () => { if (viewedUser?.hasStory) window.PurpStories?.openUser(viewedUser).catch(error => { message.textContent = error.message; }); };
+    wrap.addEventListener('click', open);
+    wrap.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } });
+  }
+  let music = $('profile-now-playing');
+  if (!music) {
+    music = document.createElement('p'); music.id = 'profile-now-playing'; music.className = 'profile-now-playing';
+    $('profile-presence').after(music);
+  }
+  music.textContent = user.nowPlaying ? `🎵 Ouvindo agora: ${user.nowPlaying}` : '';
+  music.hidden = !user.nowPlaying;
+}
+
 async function loadShowcase(userId) {
   try {
     const data = await request(`/api/gamification/users/${encodeURIComponent(userId)}/showcase`);
@@ -468,6 +491,8 @@ postForm.addEventListener("submit", async (event) => {
 
 $("logout-button").addEventListener("click", async () => {
   try { await window.PurpNativePush?.disable(); } catch { /* O logout continua offline. */ }
+  // Encerra a sessão no servidor para ela sumir da lista de dispositivos.
+  try { await fetch('/api/auth/logout', { method: 'POST', headers: { Authorization: `Bearer ${localStorage.getItem('authToken')}` } }); } catch { /* sem conexão */ }
   localStorage.removeItem("authToken");
   window.location.href = "/login.html";
 });

@@ -2,6 +2,7 @@ import state from './state.js';
 import dom from './dom.js';
 import { initializeWallpaper } from './wallpaper.js?v=2';
 import { reportContent } from './moderation-ui.js?v=2';
+import { openForward, inlineEdit, messageFlags, canEdit } from './message-tools.js?v=1';
 
 const $ = id => document.getElementById(id);
 const mediaUrls = new Map();
@@ -237,6 +238,10 @@ function openMenu(element, data) {
     } catch (error) { window.alert(error.message); }
   });
   if (data.type === 'TEXT' && !data.deleted) action('Copiar texto', () => navigator.clipboard.writeText(data.message).catch(() => {}));
+  if (canEdit(data, data.user.id === state.currentUser?.id)) action('Editar', () => inlineEdit(element.querySelector('.message-text'), data.message, 1000, async text => {
+    await api(`/messages/${encodeURIComponent(data.id)}`, { method: 'PATCH', body: JSON.stringify({ content: text }) });
+  }));
+  if (data.type === 'TEXT' && !data.deleted) action('Encaminhar', () => openForward({ kind: 'room', id: data.id }, data.message));
   if (!data.deleted && (state.currentUser?.isSiteAdmin || ['OWNER', 'CO_ADMIN'].includes(state.roomRole)))
     action('Fixar mensagem', async () => {
       try {
@@ -294,6 +299,8 @@ export function enhanceMessage(element, data, header, content) {
     quote.append(name, preview); quote.addEventListener('click', () => navigateTo(data.replyTo.id));
     element.insertBefore(quote, element.children[1]); element.classList.add('reply-message');
   }
+  if (!data.deleted && (data.edited || data.forwarded)) header.querySelector('.message-time')?.after(messageFlags(data));
+  if (data.user.nameColor) header.querySelector('.message-username')?.classList.add('pt-name-color', `pt-name-${data.user.nameColor}`);
   const button = document.createElement('button'); button.type = 'button'; button.className = 'message-menu-button';
   button.textContent = '⋯'; button.setAttribute('aria-label', 'Ações da mensagem');
   button.addEventListener('click', () => activeMenuOwner === element ? closeMenu() : openMenu(element, data));
@@ -322,7 +329,16 @@ function openImage(img) {
   document.body.append(viewer);
 }
 
+// Avisa a sala que a pessoa está gravando um áudio ("Fulano está gravando áudio…").
+let recordingAnnounced = false;
+function announceRecording(active) {
+  if (active === recordingAnnounced || !state.roomId || !state.socket?.connected) return;
+  recordingAnnounced = active;
+  state.socket.emit('chat-typing', { roomId: state.roomId, typing: active, activity: 'recording' });
+}
+
 function resetRecorder() {
+  announceRecording(false);
   clearInterval(timer); clearTimeout(recordingLimit);
   if (recorder?.state === 'recording') recorder.stop();
   stream?.getTracks().forEach(track => track.stop());
@@ -352,7 +368,7 @@ async function startRecording() {
         $('audio-send').classList.remove('hidden'); $('audio-status').textContent = 'Ouça antes de enviar';
       }
     };
-    recorder.start(1000); $('audio-compose').classList.remove('hidden'); $('audio-status').textContent = 'Gravando...';
+    recorder.start(1000); announceRecording(true); $('audio-compose').classList.remove('hidden'); $('audio-status').textContent = 'Gravando...';
     $('audio-timer').textContent = '0:00';
     timer = setInterval(() => { $('audio-timer').textContent = formatTime((Date.now() - recordingStarted) / 1000); }, 250);
     recordingLimit = setTimeout(stopRecording, maxAudioSeconds * 1000);
@@ -360,6 +376,7 @@ async function startRecording() {
   } catch { window.alert('Não foi possível acessar o microfone. Verifique a permissão do navegador.'); resetRecorder(); }
 }
 function stopRecording() {
+  announceRecording(false);
   clearInterval(timer); clearTimeout(recordingLimit);
   if (recorder?.state === 'recording') recorder.stop();
   $('record-audio').textContent = '🎙'; $('record-audio').setAttribute('aria-label', 'Gravar áudio');
@@ -511,6 +528,19 @@ export function initializeRichChat(addMessage) {
   state.socket.on('chat-reactions', ({ id, reactions }) => {
     const element = [...dom.messages.querySelectorAll('.message')].find(item => item.dataset.messageId === id);
     if (element) updateReactions(element, reactions);
+  });
+  state.socket.on('chat-message-edited', ({ id, message, roomId }) => {
+    if (roomId !== state.roomId) return;
+    const element = [...dom.messages.querySelectorAll('.message')].find(item => item.dataset.messageId === id);
+    if (!element) return;
+    const data = renderedMessages.get(element);
+    if (data) Object.assign(data, { message, edited: true });
+    const text = element.querySelector('.message-text');
+    if (text) text.textContent = message;
+    if (!element.querySelector('.pt-flag-edited')) element.querySelector('.message-time')?.after(messageFlags({ edited: true }));
+    for (const response of dom.messages.querySelectorAll('.message[data-reply-to-id]')) {
+      if (response.dataset.replyToId === id) { const preview = response.querySelector('.message-reply span'); if (preview) preview.textContent = message.slice(0, 100); }
+    }
   });
   state.socket.on('chat-message-deleted', ({ id }) => {
     const element = [...dom.messages.querySelectorAll('.message')].find(item => item.dataset.messageId === id);

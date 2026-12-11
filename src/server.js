@@ -38,6 +38,16 @@ const { createVoiceService, iceServers } = require('./services/voiceRooms');
 const { createDirectMediaService } = require('./services/directMedia');
 const notifications = require('./services/notifications');
 const generalMessageNotifications = require('./services/generalMessageNotifications');
+const sessions = require('./services/sessions');
+const roomRules = require('./services/roomRules');
+const chatGames = require('./services/chatGames');
+const expiry = require('./services/expiry');
+
+// Donos, coadmins e administradores do site não passam pelo modo lento nem pelo filtro de palavras.
+const isRoomStaff = (socket, roomId) => Boolean(socket.user.isSiteAdmin ||
+  ['OWNER', 'CO_ADMIN'].includes(socket.data.roomRoles?.[roomId]));
+// Efeito de entrada: no máximo uma vez a cada 10 minutos por pessoa e sala.
+const entryEffectShown = new Map();
 
 const app = express();
 
@@ -66,6 +76,7 @@ app.use('/api/community', communityRoutes);
 app.use('/api/events', eventRoutes);
 app.use('/api/moderation', moderationRoutes);
 app.use('/api/admin', siteAdminRoutes);
+app.use('/api/stories', require('./routes/storyRoutes'));
 setInterval(() => chatMedia.cleanupOrphans(prisma).catch(error =>
   console.error('Erro na limpeza de arquivos do chat:', error)), 3600000).unref();
 
@@ -377,6 +388,7 @@ async function loadLivePlaylist(
     orderBy: {
       position: "asc",
     },
+    include: { votes: { select: { userId: true } } },
   });
 }
 
@@ -426,6 +438,7 @@ async function playNextVideo(
 
   await settleProjection(roomId);
 
+  // O mais votado pelos participantes toca primeiro; sem votos, segue a ordem de entrada.
   const nextItem =
     await prisma.playlistItem.findFirst({
       where: {
@@ -433,9 +446,7 @@ async function playNextVideo(
           liveState.liveId,
         status: "WAITING",
       },
-      orderBy: {
-        position: "asc",
-      },
+      orderBy: [{ votes: { _count: "desc" } }, { position: "asc" }],
     });
 
   if (!nextItem) {
@@ -574,28 +585,15 @@ io.use(async (socket, next) => {
       );
     }
 
-    const decoded = jwt.verify(
-      token,
-      process.env.JWT_SECRET
-    );
+    const session = await sessions.verifyToken(token);
 
-    const existingUser =
-      await prisma.user.findUnique({
-        where: {
-          id: decoded.sub,
-        },
-        select: {
-          id: true,
-        },
-      });
-
-    if (!existingUser) {
-      return next(
-        new Error(
-          "Usuário não encontrado."
-        )
-      );
+    if (!session) {
+      const ended = new Error("Sessão encerrada. Entre novamente.");
+      ended.data = { code: 'AUTH_INVALID' };
+      return next(ended);
     }
+    const existingUser = { id: session.userId };
+    socket.data.sid = session.sid;
 
     /*
       Tenta aplicar o bônus diário.
@@ -627,12 +625,29 @@ io.use(async (socket, next) => {
   }
 });
 
+// Quem equipou um efeito de entrada é anunciado para quem já está na sala.
+async function announceEntry(socket, roomId) {
+  if (socket.user.presenceStatus === 'INVISIBLE') return;
+  const key = `${roomId}:${socket.user.id}`;
+  if (Date.now() - (entryEffectShown.get(key) || 0) < 10 * 60000) return;
+  const equipped = await prisma.userInventory.findFirst({ where: { userId: socket.user.id, equipped: true,
+    item: { type: 'ENTRY_EFFECT' } }, select: { item: { select: { cssToken: true } } } });
+  if (!equipped) return;
+  entryEffectShown.set(key, Date.now());
+  socket.to(roomId).emit('room-entry-effect', { roomId, userId: socket.user.id, username: socket.user.username,
+    effect: equipped.item.cssToken });
+}
+setInterval(() => {
+  const limit = Date.now() - 10 * 60000;
+  for (const [key, at] of entryEffectShown) if (at < limit) entryEffectShown.delete(key);
+}, 10 * 60000).unref();
+
 io.on("connection", (socket) => {
   voice.attach(socket);
   directMedia.attach(socket);
   socket.join(`user:${socket.user.id}`);
   directPresence.attach(io, socket);
-  socket.on('direct-typing', async ({ conversationId, typing } = {}) => {
+  socket.on('direct-typing', async ({ conversationId, typing, activity } = {}) => {
     if (typeof conversationId !== 'string' || conversationId.length > 60 || typeof typing !== 'boolean') return;
     try {
       const conversation = await direct.access(socket.user.id, conversationId);
@@ -640,7 +655,7 @@ io.on("connection", (socket) => {
       const recipient = await prisma.user.findUnique({ where: { id: direct.otherId(conversation, socket.user.id) }, select: { id: true, directPrivacy: true } });
       if (!recipient || !await direct.canRequest(socket.user.id, recipient)) return;
       io.to(`user:${recipient.id}`).emit('direct-typing', {
-        conversationId, userId: socket.user.id, typing,
+        conversationId, userId: socket.user.id, typing, activity: activity === 'recording' ? 'recording' : 'typing',
       });
     } catch (error) { console.error('Erro no indicador de digitação:', error); }
   });
@@ -728,6 +743,9 @@ io.on("connection", (socket) => {
         socket.join(
           normalizedRoomId
         );
+        socket.data.roomRoles = { ...socket.data.roomRoles, [normalizedRoomId]: membership.role };
+        void announceEntry(socket, normalizedRoomId)
+          .catch(error => console.error('Erro no efeito de entrada:', error));
         await closingRooms.get(normalizedRoomId);
         if (!liveStates[normalizedRoomId]) {
           // Uma live persistida sem estado em memória veio de uma execução anterior.
@@ -812,6 +830,7 @@ io.on("connection", (socket) => {
                 orderBy: {
                   position: "asc",
                 },
+                include: { votes: { select: { userId: true } } },
               },
             },
           });
@@ -881,7 +900,7 @@ io.on("connection", (socket) => {
     ) => {
       // Clientes novos recebem a confirmação pelo callback; os antigos continuam com chat-error.
       const ack = typeof callback === 'function' ? callback : null;
-      const failSend = ({ message: text }) => ack ? ack({ success: false, message: text }) : failSend({ message: text });
+      const failSend = ({ message: text }) => ack ? ack({ success: false, message: text }) : socket.emit('chat-error', { message: text });
       try {
         const normalizedRoomId =
           normalizeRoomId(roomId);
@@ -938,6 +957,16 @@ io.on("connection", (socket) => {
           const existing = await prisma.message.findUnique({ where: { clientKey: safeClientKey }, select: { id: true } });
           if (existing) { ack?.({ success: true, id: existing.id, duplicate: true }); return; }
         }
+        // Minijogos: /dado, /moeda, /sortear... O resultado vira o texto da mensagem.
+        let outgoing = normalizedMessage;
+        if (outgoing.startsWith('/')) {
+          const game = chatGames.run(outgoing, socket.user.username);
+          if (game?.help || game?.error) { failSend({ message: game.help || game.error }); return; }
+          if (game?.content) outgoing = game.content;
+        }
+        const ruleError = await roomRules.check({ roomId: normalizedRoomId, userId: socket.user.id,
+          exempt: isRoomStaff(socket, normalizedRoomId), text: normalizedMessage });
+        if (ruleError) { failSend({ message: ruleError }); return; }
         const allowedMessage = antiSpam.allowMessage(socket.user.id, normalizedRoomId, normalizedMessage);
         if (!allowedMessage.allowed) {
           failSend({ message: allowedMessage.message });
@@ -965,7 +994,7 @@ io.on("connection", (socket) => {
                 await transaction.message.create({
                   data: {
                     content:
-                      normalizedMessage,
+                      outgoing,
                     clientKey: safeClientKey,
                     roomId:
                       normalizedRoomId,
@@ -1052,6 +1081,8 @@ io.on("connection", (socket) => {
       if (existing) return callback?.({ success: true, id: existing.id, duplicate: true });
       const allowedMedia = antiSpam.allowMessage(socket.user.id, id, `${type}:${type === 'STICKER' ? stickerId : mediaId}`);
       if (!allowedMedia.allowed) throw new Error(allowedMedia.message);
+      const mediaRuleError = await roomRules.check({ roomId: id, userId: socket.user.id, exempt: isRoomStaff(socket, id) });
+      if (mediaRuleError) throw new Error(mediaRuleError);
       let assetId;
       if (type === 'AUDIO' || type === 'IMAGE') {
         const kind = type === 'AUDIO' ? 'AUDIO' : 'ROOM_IMAGE';
@@ -1096,10 +1127,44 @@ io.on("connection", (socket) => {
   });
 
   // "Fulano está digitando…" nas salas. Contas invisíveis não aparecem.
-  socket.on('chat-typing', ({ roomId, typing } = {}) => {
+  socket.on('chat-typing', ({ roomId, typing, activity } = {}) => {
     const id = normalizeRoomId(roomId);
     if (!id || !socket.rooms.has(id) || typeof typing !== 'boolean' || socket.user.presenceStatus === 'INVISIBLE') return;
-    socket.to(id).emit('chat-typing', { roomId: id, userId: socket.user.id, username: socket.user.username, typing });
+    socket.to(id).emit('chat-typing', { roomId: id, userId: socket.user.id, username: socket.user.username, typing,
+      activity: activity === 'recording' ? 'recording' : 'typing' });
+  });
+
+  // Reações flutuantes sobre o vídeo da projeção. Limite: 8 a cada 4 segundos por conexão.
+  socket.on('projection-reaction', ({ roomId, emoji } = {}) => {
+    const id = normalizeRoomId(roomId);
+    if (!id || !socket.rooms.has(id) || !liveStates[id]?.active) return;
+    if (!['❤️', '😂', '🔥', '👏', '😮', '😢', '🎉', '💜'].includes(emoji)) return;
+    const now = Date.now();
+    socket.data.reactionTimes = (socket.data.reactionTimes || []).filter(at => now - at < 4000);
+    if (socket.data.reactionTimes.length >= 8) return;
+    socket.data.reactionTimes.push(now);
+    io.to(id).emit('projection-reaction', { roomId: id, emoji, userId: socket.user.id, username: socket.user.username });
+  });
+
+  // Voto no próximo vídeo: o mais votado toca primeiro; empate segue a ordem da playlist.
+  socket.on('playlist-vote', async ({ roomId, itemId } = {}, callback) => {
+    try {
+      const id = normalizeRoomId(roomId);
+      const liveState = liveStates[id];
+      if (!id || !socket.rooms.has(id) || !liveState?.active || typeof itemId !== 'string' || itemId.length > 50)
+        throw new Error('Não há projeção ativa nesta sala.');
+      const item = await prisma.playlistItem.findFirst({ where: { id: itemId, liveId: liveState.liveId, status: 'WAITING' }, select: { id: true } });
+      if (!item) throw new Error('Este vídeo não está mais na fila.');
+      const key = { itemId_userId: { itemId, userId: socket.user.id } };
+      const voted = await prisma.playlistVote.findUnique({ where: key });
+      if (voted) await prisma.playlistVote.delete({ where: key });
+      else await prisma.playlistVote.create({ data: { itemId, userId: socket.user.id } });
+      await emitUpdatedPlaylist(id);
+      callback?.({ success: true, voted: !voted });
+    } catch (error) {
+      if (error?.code === 'P2002' || error?.code === 'P2025') return callback?.({ success: true });
+      callback?.({ success: false, message: error.message || 'Não foi possível votar.' });
+    }
   });
 
   // Leitura nas salas: o cliente avisa quando a conversa está visível.
@@ -1817,5 +1882,6 @@ async function initializeDatabaseState() {
     const orphaned = await prisma.liveSession.findMany({ where: { status: 'ACTIVE' }, select: { roomId: true } });
     for (const live of orphaned) await endLiveSession(live.roomId);
   } catch (error) { console.error('Erro ao encerrar projeções interrompidas:', error); }
+  expiry.start(io);
 }
 startServer();

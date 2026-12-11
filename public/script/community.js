@@ -1,6 +1,6 @@
 import state from './state.js';
 import { fetchWithTimeout } from './request-timeout.js';
-import { navigateTo } from './chat-rich.js?v=11';
+import { navigateTo } from './chat-rich.js?v=12';
 
 const $ = id => document.getElementById(id);
 const topicLabels = new Map();

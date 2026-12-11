@@ -4,7 +4,7 @@
 import state from './state.js';
 import dom from './dom.js';
 import { playSound, soundOn, setSound } from './chat-sound.js?v=1';
-import { replyToId, clearReply, seedMediaUrl } from './chat-rich.js?v=11';
+import { replyToId, clearReply, seedMediaUrl } from './chat-rich.js?v=12';
 
 const $ = id => document.getElementById(id);
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
@@ -73,6 +73,7 @@ export function decorate(element, data, textElement) {
       }
     }
     if (data.failed) {
+      if (data.error) { const reason = document.createElement('small'); reason.className = 'message-fail-reason'; reason.textContent = data.error; element.append(reason); }
       const actions = document.createElement('div'); actions.className = 'message-retry';
       const retryButton = document.createElement('button'); retryButton.type = 'button'; retryButton.textContent = 'Não enviada • Tentar de novo';
       retryButton.addEventListener('click', () => retry(data.clientKey));
@@ -116,8 +117,10 @@ function makeTemp(fields) {
     createdAt: new Date().toISOString(), replyToId: replyToId(), reactions: [], mentions: [], ...fields };
 }
 function show(temp) { if (temp.roomId === state.roomId) render(temp); }
+// Falhas de conexão voltam a ser enviadas sozinhas quando o chat reconectar.
+const OFFLINE_ERRORS = new Set(['Sem resposta do servidor.', 'Sem conexão.']);
 function fail(temp, message) {
-  Object.assign(temp, { pending: false, failed: true, uploading: false });
+  Object.assign(temp, { pending: false, failed: true, uploading: false, error: message || '', offline: OFFLINE_ERRORS.has(message) });
   show(temp);
   if (message) console.warn('Mensagem não enviada:', message);
 }
@@ -172,8 +175,17 @@ async function deliverImage(temp) {
 }
 function deliver(temp) { if (temp.type === 'IMAGE') void deliverImage(temp); else deliverText(temp); }
 
+// Lista dos minijogos, mostrada só para quem pediu.
+const HELP_TEXT = 'Minijogos: /dado [lados] · /moeda · /sortear a, b, c · /bola8 pergunta · /ppt pedra|papel|tesoura · /numero [mín] [máx]';
+function localNote(text) {
+  const note = document.createElement('div'); note.className = 'pt-local-note'; note.textContent = text;
+  dom.messages.append(note); dom.messages.scrollTop = dom.messages.scrollHeight;
+  setTimeout(() => note.remove(), 20000);
+}
+
 export function sendText(text) {
   if (!state.roomId) return;
+  if (/^\/(ajuda|comandos)$/i.test(text.trim())) { localNote(HELP_TEXT); return; }
   const temp = makeTemp({ message: text });
   temps.set(temp.clientKey, temp); show(temp); clearReply();
   dom.messages.scrollTop = dom.messages.scrollHeight;
@@ -194,7 +206,7 @@ function sendImages(files) {
 function retry(key) {
   const temp = temps.get(key);
   if (!temp?.failed) return;
-  Object.assign(temp, { failed: false, pending: true, uploading: temp.type === 'IMAGE' && !temp.mediaId, progress: 0 });
+  Object.assign(temp, { failed: false, pending: true, uploading: temp.type === 'IMAGE' && !temp.mediaId, progress: 0, error: '', offline: false });
   show(temp); deliver(temp);
 }
 
@@ -215,10 +227,16 @@ function stopTyping() {
   if (typingActive && state.roomId) state.socket.emit('chat-typing', { roomId: state.roomId, typing: false });
   typingActive = false;
 }
+function describe(names, singular, plural) {
+  return names.length === 1 ? `${names[0]} está ${singular}…` : names.length === 2 ? `${names[0]} e ${names[1]} estão ${plural}…`
+    : `${names.length} pessoas estão ${plural}…`;
+}
 function renderTyping() {
-  const names = [...typingUsers.values()].map(item => item.username);
-  $('chat-typing').textContent = !names.length ? '' : names.length === 1 ? `${names[0]} está digitando…` :
-    names.length === 2 ? `${names[0]} e ${names[1]} estão digitando…` : `${names.length} pessoas estão digitando…`;
+  const entries = [...typingUsers.values()];
+  const recording = entries.filter(item => item.activity === 'recording').map(item => item.username);
+  const typing = entries.filter(item => item.activity !== 'recording').map(item => item.username);
+  $('chat-typing').textContent = [recording.length ? `🎙 ${describe(recording, 'gravando áudio', 'gravando áudio')}` : '',
+    typing.length ? describe(typing, 'digitando', 'digitando') : ''].filter(Boolean).join(' · ');
 }
 function clearTyping(userId) { clearTimeout(typingUsers.get(userId)?.timer); typingUsers.delete(userId); renderTyping(); }
 
@@ -290,7 +308,10 @@ export function initializeLiveChat(addMessage) {
     if (payload.roomId !== state.roomId || payload.userId === me().id) return;
     if (!payload.typing) { clearTyping(payload.userId); return; }
     clearTimeout(typingUsers.get(payload.userId)?.timer);
-    typingUsers.set(payload.userId, { username: payload.username, timer: setTimeout(() => clearTyping(payload.userId), 6000) });
+    // Gravações podem durar minutos; digitação some sozinha após 6 s sem sinal.
+    const ttl = payload.activity === 'recording' ? 5 * 60000 : 6000;
+    typingUsers.set(payload.userId, { username: payload.username, activity: payload.activity,
+      timer: setTimeout(() => clearTyping(payload.userId), ttl) });
     renderTyping();
   });
   state.socket.on('chat-read-state', payload => {
@@ -307,7 +328,11 @@ export function initializeLiveChat(addMessage) {
   state.socket.on('room-members-count', payload => {
     if (payload.roomId === state.roomId && readState.roomId === payload.roomId) { readState.memberCount = Math.max(0, payload.membersCount - 1); updateTicks(); }
   });
-  state.socket.on('connect', () => $('chat-offline').classList.add('hidden'));
+  state.socket.on('connect', () => {
+    $('chat-offline').classList.add('hidden');
+    // Fila offline: reenvia o que falhou por falta de conexão.
+    setTimeout(() => { for (const [key, temp] of temps) if (temp.offline && temp.roomId === state.roomId) retry(key); }, 1500);
+  });
   state.socket.on('disconnect', () => $('chat-offline').classList.remove('hidden'));
   state.socket.on('connect_error', () => $('chat-offline').classList.remove('hidden'));
   document.addEventListener('visibilitychange', () => { if (visible()) markRead(); else stopTyping(); });

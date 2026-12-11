@@ -7,7 +7,7 @@ const otherId = (conversation, userId) => conversation.userAId === userId ? conv
 
 async function access(userId, conversationId, db = prisma) {
   const conversation = await db.directConversation.findUnique({ where: { id: conversationId },
-    select: { id: true, userAId: true, userBId: true, requesterId: true, status: true } });
+    select: { id: true, userAId: true, userBId: true, requesterId: true, status: true, disappearingSeconds: true } });
   return participant(conversation, userId) ? conversation : null;
 }
 
@@ -29,16 +29,21 @@ async function canRequest(senderId, recipient, db = prisma) {
 const messageSelect = {
   id: true, conversationId: true, senderId: true, type: true, content: true, mediaId: true,
   replyToId: true, createdAt: true, deliveredAt: true, readAt: true, deletedAt: true,
+  editedAt: true, forwarded: true, viewOnce: true, viewedAt: true, expiresAt: true,
   sender: { select: { id: true, username: true, avatar: true } },
   replyTo: { select: { id: true, content: true, type: true, deletedAt: true,
     sender: { select: { username: true } } } },
   reactions: { select: { userId: true, emoji: true } },
 };
 
+// Fotos de visualização única nunca expõem o id do arquivo: elas só abrem pela rota /view.
 function publicMessage(message) {
   if (!message) return null;
   return { ...message, content: message.deletedAt ? '' : message.content,
-    mediaId: message.deletedAt ? null : message.mediaId };
+    mediaId: message.deletedAt || message.viewOnce ? null : message.mediaId,
+    viewed: Boolean(message.viewedAt) };
 }
 
-module.exports = { pair, participant, otherId, access, blocked, canRequest, messageSelect, publicMessage };
+const DISAPPEARING_OPTIONS = [0, 3600, 86400, 604800];
+
+module.exports = { pair, participant, otherId, access, blocked, canRequest, messageSelect, publicMessage, DISAPPEARING_OPTIONS };

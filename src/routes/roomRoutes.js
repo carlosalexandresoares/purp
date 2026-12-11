@@ -8,6 +8,7 @@ const gamification = require('../services/gamification');
 const notifications = require('../services/notifications');
 const moderation = require('../services/moderation');
 const { randomBytes } = require('node:crypto');
+const roomRules = require('../services/roomRules');
 
 const router = express.Router();
 router.use(auth);
@@ -230,7 +231,8 @@ router.post("/", async (req, res) => {
 async function manageableRoom(req, res, allowCoAdmin = true) {
   const room = await prisma.room.findUnique({
     where: { id: req.params.id },
-    select: { id: true, name: true, description: true, banner: true, topic: true, ownerId: true, isPrivate: true },
+    select: { id: true, name: true, description: true, banner: true, topic: true, ownerId: true, isPrivate: true,
+      slowModeSeconds: true, blockedWords: true },
   });
   if (!room) {
     res.status(404).json({ message: "Chat não encontrado." });
@@ -263,10 +265,13 @@ router.get("/:id/admin", async (req, res) => {
       orderBy: { joinedAt: "asc" },
       select: {
         role: true,
+        customRoleId: true,
         user: { select: { id: true, username: true, avatar: true } },
       },
     });
-    res.json({ room: access.room, role: access.role, members });
+    const customRoles = await prisma.roomCustomRole.findMany({ where: { roomId: access.room.id }, orderBy: { createdAt: 'asc' },
+      select: { id: true, name: true, color: true } });
+    res.json({ room: access.room, role: access.role, members, customRoles, slowModeOptions: roomRules.SLOW_MODE_OPTIONS });
   } catch (error) {
     console.error("Erro ao carregar administração:", error);
     res.status(500).json({ message: "Não foi possível carregar a administração." });
@@ -295,6 +300,94 @@ router.patch("/:id", async (req, res) => {
   } catch (error) {
     console.error("Erro ao atualizar chat:", error);
     res.status(500).json({ message: "Não foi possível atualizar o chat." });
+  }
+});
+
+// Modo lento e palavras bloqueadas.
+router.patch('/:id/rules', async (req, res) => {
+  try {
+    const access = await manageableRoom(req, res);
+    if (!access) return;
+    const slowModeSeconds = Number(req.body?.slowModeSeconds ?? access.room.slowModeSeconds);
+    if (!roomRules.SLOW_MODE_OPTIONS.includes(slowModeSeconds)) return res.status(400).json({ message: 'Intervalo do modo lento inválido.' });
+    const raw = req.body?.blockedWords ?? access.room.blockedWords;
+    if (typeof raw !== 'string' || raw.length > 4000) return res.status(400).json({ message: 'Lista de palavras grande demais.' });
+    const blockedWords = roomRules.parseWords(raw).join('\n').slice(0, 2000);
+    await prisma.room.update({ where: { id: access.room.id }, data: { slowModeSeconds, blockedWords } });
+    roomRules.forget(access.room.id);
+    await prisma.moderationAction.create({ data: { actorId: req.userId, roomId: access.room.id, action: 'ROOM_RULES_UPDATED',
+      reason: `Modo lento: ${slowModeSeconds} s; ${blockedWords ? blockedWords.split('\n').length : 0} palavras bloqueadas.` } });
+    req.app.get('io').to(access.room.id).emit('room-rules-updated', { roomId: access.room.id, slowModeSeconds });
+    res.json({ slowModeSeconds, blockedWords });
+  } catch (error) {
+    console.error('Erro ao salvar regras da sala:', error);
+    res.status(500).json({ message: 'Não foi possível salvar as regras.' });
+  }
+});
+
+/* ---------- Cargos com nome e cor ---------- */
+const COLOR = /^#[0-9a-fA-F]{6}$/;
+const rolesChanged = (req, roomId) => req.app.get('io').to(roomId).emit('room-custom-roles-updated', { roomId });
+
+router.get('/:id/extras', async (req, res) => {
+  try {
+    const room = await prisma.room.findUnique({ where: { id: req.params.id }, select: { id: true, slowModeSeconds: true } });
+    if (!room) return res.status(404).json({ message: 'Chat não encontrado.' });
+    if (!await privateMember(room.id, req.userId) && !await isSiteAdmin(req.userId)) return res.status(403).json({ message: 'Sem acesso a esta sala.' });
+    const [roles, assignments] = await Promise.all([
+      prisma.roomCustomRole.findMany({ where: { roomId: room.id }, orderBy: { createdAt: 'asc' }, select: { id: true, name: true, color: true } }),
+      prisma.roomMember.findMany({ where: { roomId: room.id, customRoleId: { not: null } }, take: 2000, select: { userId: true, customRoleId: true } }),
+    ]);
+    res.json({ slowModeSeconds: room.slowModeSeconds, roles, assignments: assignments.map(item => ({ userId: item.userId, roleId: item.customRoleId })) });
+  } catch (error) {
+    console.error('Erro ao carregar cargos:', error);
+    res.status(500).json({ message: 'Não foi possível carregar os cargos.' });
+  }
+});
+router.post('/:id/custom-roles', async (req, res) => {
+  try {
+    const access = await manageableRoom(req, res);
+    if (!access) return;
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+    const color = typeof req.body?.color === 'string' ? req.body.color : '';
+    if (name.length < 2 || name.length > 30 || !COLOR.test(color)) return res.status(400).json({ message: 'Use um nome de 2 a 30 caracteres e uma cor válida.' });
+    if (await prisma.roomCustomRole.count({ where: { roomId: access.room.id } }) >= 20) return res.status(400).json({ message: 'Cada sala pode ter até 20 cargos.' });
+    const role = await prisma.roomCustomRole.create({ data: { roomId: access.room.id, name, color: color.toLowerCase() }, select: { id: true, name: true, color: true } });
+    rolesChanged(req, access.room.id);
+    res.status(201).json({ role });
+  } catch (error) {
+    if (error.code === 'P2002') return res.status(409).json({ message: 'Já existe um cargo com esse nome.' });
+    console.error('Erro ao criar cargo:', error);
+    res.status(500).json({ message: 'Não foi possível criar o cargo.' });
+  }
+});
+router.delete('/:id/custom-roles/:roleId', async (req, res) => {
+  try {
+    const access = await manageableRoom(req, res);
+    if (!access) return;
+    const removed = await prisma.roomCustomRole.deleteMany({ where: { id: req.params.roleId, roomId: access.room.id } });
+    if (!removed.count) return res.status(404).json({ message: 'Cargo não encontrado.' });
+    rolesChanged(req, access.room.id);
+    res.json({ deleted: true });
+  } catch (error) {
+    console.error('Erro ao remover cargo:', error);
+    res.status(500).json({ message: 'Não foi possível remover o cargo.' });
+  }
+});
+router.put('/:id/members/:userId/custom-role', async (req, res) => {
+  try {
+    const access = await manageableRoom(req, res);
+    if (!access) return;
+    const roleId = req.body?.roleId ?? null;
+    if (roleId !== null && (typeof roleId !== 'string' || !await prisma.roomCustomRole.findFirst({ where: { id: roleId, roomId: access.room.id }, select: { id: true } })))
+      return res.status(400).json({ message: 'Cargo inválido.' });
+    const updated = await prisma.roomMember.updateMany({ where: { roomId: access.room.id, userId: req.params.userId }, data: { customRoleId: roleId } });
+    if (!updated.count) return res.status(404).json({ message: 'Participante não encontrado.' });
+    rolesChanged(req, access.room.id);
+    res.json({ roleId });
+  } catch (error) {
+    console.error('Erro ao definir cargo:', error);
+    res.status(500).json({ message: 'Não foi possível definir o cargo.' });
   }
 });
 

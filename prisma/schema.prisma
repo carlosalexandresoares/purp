@@ -31,6 +31,12 @@ enum ChatAssetKind {
   WALLPAPER
   DIRECT_IMAGE
   ROOM_IMAGE
+  STORY_IMAGE
+}
+
+enum StoryType {
+  TEXT
+  IMAGE
 }
 
 enum PlaylistItemStatus {
@@ -91,6 +97,8 @@ enum NotificationKind {
   EVENT_REMINDER
   ACHIEVEMENT_UNLOCKED
   ADMIN_WARNING
+  GIFT_RECEIVED
+  STORY_REPLY
 }
 
 enum MissionCadence {
@@ -102,6 +110,9 @@ enum CosmeticType {
   FRAME
   TITLE
   PROFILE_THEME
+  APP_THEME
+  NAME_COLOR
+  ENTRY_EFFECT
 }
 
 enum CommunityEventType {
@@ -149,7 +160,11 @@ model User {
   presenceStatus PresenceStatus @default(ONLINE)
   profileVisibility ProfileVisibility @default(PUBLIC)
   statusText String? @db.VarChar(100)
+  nowPlaying String? @db.VarChar(120)
   lastSeenAt DateTime?
+  totpSecret String? @db.VarChar(64)
+  totpEnabled Boolean @default(false)
+  sessionsValidAfter DateTime?
 
   avatar String?
   banner String?
@@ -225,6 +240,83 @@ model User {
   moderationActionsTarget ModerationAction[] @relation("ModerationTarget")
   sanctions CommunitySanction[] @relation("SanctionTarget")
   sanctionsIssued CommunitySanction[] @relation("SanctionActor")
+  sessions UserSession[]
+  stories Story[]
+  storyViews StoryView[]
+  playlistVotes PlaylistVote[]
+  seasonClaims SeasonClaim[]
+}
+
+// Cada login cria uma sessão; o token carrega o id dela (jti) para listar e encerrar dispositivos.
+model UserSession {
+  id String @id @default(cuid())
+  userId String
+  label String @db.VarChar(160)
+  createdAt DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+  revokedAt DateTime?
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, revokedAt, lastSeenAt])
+}
+
+// Status de 24 horas: texto com fundo colorido ou imagem.
+model Story {
+  id String @id @default(cuid())
+  userId String
+  type StoryType @default(TEXT)
+  content String @default("") @db.VarChar(300)
+  background String @default("aurora") @db.VarChar(30)
+  mediaId String?
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  media ChatAsset? @relation(fields: [mediaId], references: [id], onDelete: SetNull)
+  views StoryView[]
+  @@index([userId, expiresAt])
+  @@index([expiresAt])
+}
+
+model StoryView {
+  storyId String
+  userId String
+  viewedAt DateTime @default(now())
+  story Story @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([storyId, userId])
+  @@index([userId])
+}
+
+// Votos dos participantes no próximo vídeo da projeção.
+model PlaylistVote {
+  itemId String
+  userId String
+  createdAt DateTime @default(now())
+  item PlaylistItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([itemId, userId])
+}
+
+// Recompensas da temporada mensal já coletadas.
+model SeasonClaim {
+  userId String
+  season String @db.VarChar(7)
+  tier Int
+  claimedAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([userId, season, tier])
+}
+
+// Cargos com nome e cor criados pela administração de cada comunidade.
+model RoomCustomRole {
+  id String @id @default(cuid())
+  roomId String
+  name String @db.VarChar(30)
+  color String @db.VarChar(7)
+  createdAt DateTime @default(now())
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  members RoomMember[]
+  @@unique([roomId, name])
+  @@index([roomId])
 }
 
 model ModerationReport {
@@ -292,6 +384,7 @@ model Achievement {
   target Int
   medal String @db.VarChar(10)
   coinReward Int @default(0)
+  secret Boolean @default(false)
   users UserAchievement[]
 }
 
@@ -300,6 +393,7 @@ model UserAchievement {
   achievementId String @db.VarChar(60)
   unlockedAt DateTime @default(now())
   coinsClaimedAt DateTime?
+  featured Boolean @default(false)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   achievement Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
   @@id([userId, achievementId])
@@ -433,6 +527,7 @@ model DirectConversation {
   userBId String
   requesterId String
   status DirectStatus @default(PENDING)
+  disappearingSeconds Int @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   userA User @relation("DirectUserA", fields: [userAId], references: [id], onDelete: Cascade)
@@ -472,6 +567,11 @@ model DirectMessage {
   deliveredAt DateTime?
   readAt DateTime?
   deletedAt DateTime?
+  editedAt DateTime?
+  forwarded Boolean @default(false)
+  viewOnce Boolean @default(false)
+  viewedAt DateTime?
+  expiresAt DateTime?
   conversation DirectConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   sender User @relation(fields: [senderId], references: [id], onDelete: Cascade)
   media ChatAsset? @relation(fields: [mediaId], references: [id], onDelete: SetNull)
@@ -483,6 +583,7 @@ model DirectMessage {
   @@index([conversationId, type, createdAt])
   @@index([conversationId, senderId, readAt])
   @@index([replyToId])
+  @@index([expiresAt])
 }
 
 model DirectReaction {
@@ -669,6 +770,8 @@ model Room {
   banner      String?
   isPrivate   Boolean @default(false)
   inviteCode  String? @unique @db.VarChar(64)
+  slowModeSeconds Int @default(0)
+  blockedWords String @default("") @db.VarChar(2000)
 
   ownerId String?
 
@@ -690,6 +793,7 @@ model Room {
   moderationReports ModerationReport[]
   moderationActions ModerationAction[]
   sanctions CommunitySanction[]
+  customRoles RoomCustomRole[]
 
   @@index([ownerId])
   @@index([category])
@@ -707,9 +811,11 @@ model RoomMember {
 
   joinedAt DateTime @default(now())
   lastReadAt DateTime?
+  customRoleId String?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  customRole RoomCustomRole? @relation(fields: [customRoleId], references: [id], onDelete: SetNull)
 
   @@unique([userId, roomId])
   @@index([roomId, role])
@@ -850,6 +956,8 @@ model Message {
   mediaId String?
   replyToId String?
   deletedAt DateTime?
+  editedAt DateTime?
+  forwarded Boolean @default(false)
   createdAt DateTime @default(now())
 
   userId String
@@ -896,6 +1004,7 @@ model ChatAsset {
   directMessages DirectMessage[]
   sticker Sticker?
   appearances ChatAppearance[]
+  stories Story[]
   @@index([ownerId, createdAt])
 }
 
@@ -1046,6 +1155,7 @@ model PlaylistItem {
 
   live    LiveSession @relation(fields: [liveId], references: [id], onDelete: Cascade)
   addedBy User        @relation("PlaylistAddedBy", fields: [addedById], references: [id], onDelete: Cascade)
+  votes   PlaylistVote[]
 
   @@unique([liveId, position])
   @@index([liveId, status, position])

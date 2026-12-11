@@ -23,11 +23,13 @@ router.get('/reputation/checkin', async (req, res) => {
 router.post('/reputation/checkin', async (req, res) => {
   try {
     const result = await rep.claimCheckin(req.userId);
+    let bonus = null;
     if (result.claimed) {
       notify(req, req.userId, result, 'CHECKIN');
+      bonus = await gamification.streakBonus(req.userId, result.streak).catch(error => { console.error('Falha no bônus de sequência:', error); return null; });
       void gamification.syncAchievements(req.userId, req.app.get('io')).catch(error => console.error('Falha ao conferir conquistas:', error));
     }
-    res.status(result.claimed ? 200 : 409).json({ claimed: result.claimed, streak: result.streak, reward: result.reward, xp: result.user.xp, ...rep.progress(result.user.xp) });
+    res.status(result.claimed ? 200 : 409).json({ claimed: result.claimed, streak: result.streak, reward: result.reward, streakBonus: bonus, xp: result.user.xp, ...rep.progress(result.user.xp) });
   } catch (e) { console.error(e); res.status(500).json({ message: 'Não foi possível fazer check-in.' }); }
 });
 router.get('/reputation/ranking', async (req, res) => {

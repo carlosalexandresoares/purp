@@ -10,4 +10,14 @@ contextBridge.exposeInMainWorld('purpDesktop', Object.freeze({
         ? notification.href.slice(0, 500) : '/notifications.html',
     });
   },
+  // Ações escolhidas no menu da bandeja (ex.: mudar o status).
+  onTrayAction(callback) {
+    if (typeof callback !== 'function') return;
+    ipcRenderer.on('purp:tray-action', (_event, action) => {
+      if (action && typeof action === 'object' && typeof action.type === 'string') callback({ type: action.type, value: String(action.value || '') });
+    });
+  },
+  reportPresence(value) {
+    if (['ONLINE', 'AWAY', 'BUSY', 'INVISIBLE'].includes(value)) ipcRenderer.send('purp:presence', value);
+  },
 }));

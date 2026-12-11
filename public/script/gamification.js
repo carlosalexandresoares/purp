@@ -88,21 +88,81 @@ function renderAchievements(achievements) {
     footer.append(element('strong', `${item.progress}/${item.target} · +${item.coinReward} moedas`));
     if (item.coinsClaimedAt) footer.append(element('span', 'Recompensa coletada', 'game-card-status'));
     else if (item.unlockedAt) footer.append(action('Coletar', () => request(`/api/gamification/achievements/${item.id}/claim`, { method: 'POST' })));
+    if (item.unlockedAt) footer.append(action(item.featured ? '★ Na vitrine' : '☆ Pôr na vitrine', () => request(`/api/gamification/achievements/${item.id}/feature`,
+      { method: 'PUT', body: JSON.stringify({ featured: !item.featured }) })));
+    if (item.secret) article.classList.add(item.unlockedAt ? 'secret-unlocked' : 'secret-locked');
     article.append(footer); list.append(article);
   }
 }
 
-const typeLabels = { FRAME: 'Moldura de avatar', TITLE: 'Título especial', PROFILE_THEME: 'Tema de perfil' };
+const typeLabels = { FRAME: 'Moldura de avatar', TITLE: 'Título especial', PROFILE_THEME: 'Tema de perfil',
+  APP_THEME: 'Tema do app', NAME_COLOR: 'Cor do nome', ENTRY_EFFECT: 'Efeito de entrada' };
+const typeIcons = { FRAME: '◉', TITLE: '✦', PROFILE_THEME: '✧', APP_THEME: '🎨', NAME_COLOR: '🖌', ENTRY_EFFECT: '🎆' };
+const iconFor = item => typeIcons[item.type] || '✧';
+
+// Amostra visual dos itens novos: cores do tema, nome colorido e efeito de entrada.
+function itemSample(item) {
+  if (item.type === 'APP_THEME') {
+    const sample = element('div', '', `game-sample pt-theme-sample`); sample.dataset.appThemeSample = item.cssToken;
+    for (let index = 0; index < 4; index += 1) sample.append(element('span', ''));
+    return sample;
+  }
+  if (item.type === 'NAME_COLOR') {
+    const sample = element('div', '', 'game-sample');
+    sample.append(element('strong', 'SeuNome', `pt-name-color pt-name-${item.cssToken}`));
+    return sample;
+  }
+  if (item.type === 'ENTRY_EFFECT') {
+    const sample = element('div', '', `game-sample pt-entry-sample pt-entry-${item.cssToken}`);
+    sample.append(element('span', { stars: '✨', sakura: '🌸', fire: '🔥', thunder: '⚡' }[item.cssToken] || '✨'), element('small', 'Fulano chegou!'));
+    return sample;
+  }
+  return null;
+}
+
+// Mantém o tema do app salvo neste aparelho para aplicar antes de a página carregar.
+function rememberAppTheme(inventory) {
+  const theme = inventory.find(entry => entry.equipped && entry.item?.type === 'APP_THEME')?.item.cssToken || '';
+  window.PurpAppTheme?.set(theme);
+}
+
+// Pergunta um texto num diálogo próprio (o prompt() do navegador não existe no app do Windows).
+function askText(title, label) {
+  return new Promise(resolve => {
+    const dialog = element('dialog', '', 'game-ask');
+    const form = document.createElement('form'); form.method = 'dialog';
+    const input = document.createElement('input'); input.maxLength = 30; input.required = true; input.autocomplete = 'off';
+    const caption = element('label', label); caption.append(input);
+    const cancel = element('button', 'Cancelar', 'game-ask-cancel'); cancel.type = 'button';
+    const confirmButton = element('button', 'Presentear'); confirmButton.type = 'submit';
+    const buttons = element('div', '', 'game-ask-actions'); buttons.append(cancel, confirmButton);
+    form.append(element('h2', title), caption, buttons); dialog.append(form); document.body.append(dialog);
+    let answer = null;
+    form.addEventListener('submit', () => { answer = input.value.trim() || null; });
+    cancel.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () => { dialog.remove(); resolve(answer); });
+    dialog.showModal(); input.focus();
+  });
+}
+
+async function giftItem(item) {
+  const username = await askText(`Presentear "${item.title}" · ${item.price} moedas`, 'Nome de usuário de quem vai receber');
+  if (!username) return;
+  const result = await request(`/api/gamification/items/${item.id}/gift`, { method: 'POST', body: JSON.stringify({ username: username.trim() }) });
+  $('game-status').textContent = `Presente enviado para ${result.recipient}! 🎁`;
+}
 function renderShop(items) {
   const list = $('shop-list'); list.replaceChildren();
   for (const item of items) {
-    const article = card(item.title, item.type === 'FRAME' ? '◉' : item.type === 'TITLE' ? '✦' : '✧',
-      item.description, `${typeLabels[item.type]} · ${item.rarity}${frameKind(item)}`);
+    const article = card(item.title, iconFor(item),
+      item.description, `${typeLabels[item.type] || item.type} · ${item.rarity}${frameKind(item)}`);
     if (item.type === 'FRAME') article.prepend(framePreview(item));
+    const sample = itemSample(item); if (sample) article.prepend(sample);
     const footer = element('div', '', 'game-card-footer'); footer.append(element('strong', `${item.price} moedas`));
     if (item.owned) footer.append(element('span', 'Adquirido', 'game-card-status'));
     else footer.append(action('Comprar', () => request(`/api/gamification/items/${item.id}/purchase`, { method: 'POST' })));
-    footer.append(previewLink(item));
+    footer.append(action('🎁 Presentear', () => giftItem(item)));
+    if (['FRAME', 'TITLE', 'PROFILE_THEME'].includes(item.type)) footer.append(previewLink(item));
     article.append(footer); list.append(article);
   }
 }
@@ -113,21 +173,23 @@ function renderInventory(inventory) {
   for (const entry of inventory) {
     if (!entry.item) continue;
     const item = entry.item;
-    const article = card(item.title, item.type === 'FRAME' ? '◉' : item.type === 'TITLE' ? '✦' : '✧',
-      item.description, `${typeLabels[item.type]}${frameKind(item)}`);
+    const article = card(item.title, iconFor(item),
+      item.description, `${typeLabels[item.type] || item.type}${frameKind(item)}`);
     if (item.type === 'FRAME') article.prepend(framePreview(item));
+    const sample = itemSample(item); if (sample) article.prepend(sample);
     const footer = element('div', '', 'game-card-footer');
     footer.append(element('strong', entry.equipped ? 'Em uso' : 'No inventário'));
     footer.append(action(entry.equipped ? 'Remover' : 'Equipar', () => request(`/api/gamification/items/${item.id}/equip`,
       { method: entry.equipped ? 'DELETE' : 'PUT' })));
-    if (!entry.equipped) footer.append(previewLink(item));
+    if (!entry.equipped && ['FRAME', 'TITLE', 'PROFILE_THEME'].includes(item.type)) footer.append(previewLink(item));
     article.append(footer); list.append(article);
   }
 }
 
 function appendHistory(transactions, reset = false) {
   const list = $('coin-history'); if (reset) list.replaceChildren();
-  const reasonLabels = { MISSION: 'Missão coletada', ACHIEVEMENT: 'Conquista coletada', PURCHASE: 'Item adquirido' };
+  const reasonLabels = { MISSION: 'Missão coletada', ACHIEVEMENT: 'Conquista coletada', PURCHASE: 'Item adquirido',
+    GIFT: 'Presente enviado', SEASON: 'Recompensa da temporada', STREAK_BONUS: 'Bônus de sequência de check-in' };
   for (const row of transactions) {
     const article = element('article', '', 'game-transaction');
     const label = document.createElement('div');
@@ -150,9 +212,31 @@ async function loadOverview() {
     $('coin-balance').textContent = overview.balance.toLocaleString('pt-BR');
     renderMissions(overview.missions); renderAchievements(overview.achievements);
     renderShop(overview.catalog); renderInventory(overview.inventory);
+    rememberAppTheme(overview.inventory);
+    void loadSeason();
     appendHistory(overview.transactions, true);
     $('game-status').textContent = '';
   } catch (error) { $('game-status').textContent = error.message; }
+}
+
+// Temporada mensal: XP do mês libera recompensas.
+async function loadSeason() {
+  const box = $('season-track'); if (!box) return;
+  try {
+    const data = await request('/api/gamification/season');
+    const top = data.tiers.at(-1).xp;
+    $('season-summary').textContent = `Temporada ${data.season.split('-').reverse().join('/')} · ${data.xp.toLocaleString('pt-BR')} XP neste mês · termina em ${new Date(data.endsAt).toLocaleDateString('pt-BR')}`;
+    const bar = $('season-progress'); bar.style.width = `${Math.min(100, Math.round(data.xp / top * 100))}%`;
+    box.replaceChildren();
+    for (const tier of data.tiers) {
+      const step = element('article', '', `season-tier${tier.reached ? ' reached' : ''}${tier.claimed ? ' claimed' : ''}`);
+      step.append(element('strong', `Nível ${tier.tier}`), element('small', `${tier.xp} XP`),
+        element('span', `+${tier.coins} moedas${tier.itemId ? ' + título Campeão da Temporada' : ''}`));
+      if (tier.claimed) step.append(element('em', 'Coletado'));
+      else if (tier.reached) step.append(action('Coletar', () => request(`/api/gamification/season/${tier.tier}/claim`, { method: 'POST' })));
+      box.append(step);
+    }
+  } catch (error) { $('season-summary').textContent = error.message; }
 }
 
 $('history-more').addEventListener('click', async () => {

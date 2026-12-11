@@ -12,6 +12,8 @@
   <script src="/script/level-badge.js?v=1"></script>
   <script src="/script/post-likes.js?v=1"></script>
   <script type="module" src="/script/feed.js?v=4"></script>
+  <script src="/script/stories.js?v=1" defer></script>
+  <script src="/script/people-suggestions.js?v=1" defer></script>
   <link rel="icon" type="image/png" href="/image/purp-mascot.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/image/app/apple-touch-icon.png">
@@ -22,7 +24,7 @@
   <meta name="theme-color" content="#0B0716">
   <meta name="description" content="Purp: comunidades, conversas, publicações, eventos e projeções.">
   <link rel="stylesheet" href="/style/purpverse.css?v=7">
-  <script src="/script/purpverse-shell.js?v=3"></script>
+  <script src="/script/purpverse-shell.js?v=4"></script>
 </head>
 <body class="feed-page">
   <header class="feed-header">
@@ -37,6 +39,7 @@
   <main class="feed-layout">
     <section class="feed-main" aria-label="Feed social">
       <div class="feed-intro"><span>COMUNIDADE EM MOVIMENTO</span><h1>O que está acontecendo?</h1><p>Descubra posts de pessoas e comunidades que combinam com você.</p></div>
+      <div id="story-row" class="st-row" aria-label="Stories" hidden></div>
       <form id="feed-compose" class="feed-compose">
         <label for="feed-content">Compartilhe uma ideia</label>
         <textarea id="feed-content" maxlength="1000" rows="3" placeholder="O que você quer contar?" required></textarea>
@@ -51,7 +54,13 @@
       <div id="feed-list" class="feed-list"></div>
       <button id="feed-more" type="button" class="feed-more hidden">Carregar mais posts</button>
     </section>
-    <aside class="feed-side"><h2>Seu espaço</h2><p>Encontre pessoas, acompanhe comunidades e participe das conversas.</p><a href="/index.html#communities">Explorar comunidades ↗</a><a href="/perfil.html">Meu perfil ↗</a></aside>
+    <aside class="feed-side"><h2>Seu espaço</h2><p>Encontre pessoas, acompanhe comunidades e participe das conversas.</p><a href="/index.html#communities">Explorar comunidades ↗</a><a href="/perfil.html">Meu perfil ↗</a><section id="people-suggestions" class="ps-box" aria-label="Pessoas para seguir"></section></aside>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      window.PurpStories?.renderRow(document.getElementById('story-row'));
+      window.PurpPeopleSuggestions?.render(document.getElementById('people-suggestions'));
+    });
+  </script>
   </main>
   <dialog id="share-dialog" class="feed-dialog"><form method="dialog"><button class="dialog-close" aria-label="Fechar">✕</button></form><h2>Compartilhar post</h2><form id="share-form"><label>Seu comentário (opcional)<textarea id="share-comment" maxlength="1000" rows="3"></textarea></label><label>Destino<select id="share-room"><option value="">Meu perfil</option></select></label><button type="submit">Compartilhar</button><p id="share-status" role="status"></p></form></dialog>
   <dialog id="report-dialog" class="feed-dialog"><form method="dialog"><button class="dialog-close" aria-label="Fechar">✕</button></form><h2>Denunciar post</h2><form id="report-form"><label>Motivo<select id="report-reason"><option value="SPAM">Spam</option><option value="HARASSMENT">Assédio</option><option value="INAPPROPRIATE">Conteúdo inadequado</option><option value="OTHER">Outro</option></select></label><label>Detalhes (opcional)<textarea id="report-details" maxlength="500" rows="3"></textarea></label><button type="submit">Enviar denúncia</button><p id="report-status" role="status"></p></form></dialog>

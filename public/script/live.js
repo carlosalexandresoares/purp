@@ -78,10 +78,22 @@ function updateHostDisplay() {
       .toUpperCase();
 }
 
+// Vota (ou tira o voto) no vídeo que deve tocar a seguir.
+function votePlaylistItem(itemId, button) {
+  button.disabled = true;
+  state.socket.timeout(10000).emit('playlist-vote', { roomId: state.roomId, itemId }, (error, result) => {
+    button.disabled = false;
+    if (error || !result?.success) setLiveFormMessage(result?.message || 'Não foi possível votar.', 'error');
+  });
+}
+
 function renderPlaylist(playlist) {
+  // Na tela, o que está tocando vem primeiro e a fila segue a ordem de votos.
+  const votes = item => Array.isArray(item.votes) ? item.votes.length : 0;
   state.currentPlaylist =
     Array.isArray(playlist)
-      ? playlist
+      ? [...playlist].sort((a, b) => (b.status === 'PLAYING') - (a.status === 'PLAYING') ||
+        votes(b) - votes(a) || a.position - b.position)
       : [];
   syncMiniPlayer();
 
@@ -134,7 +146,7 @@ function renderPlaylist(playlist) {
       statusElement.textContent =
         item.status === "PLAYING"
           ? "▶"
-          : item.position;
+          : state.currentPlaylist.filter(entry => entry.status !== 'PLAYING').indexOf(item) + 1;
 
       const informationElement =
         document.createElement("div");
@@ -167,6 +179,19 @@ function renderPlaylist(playlist) {
         statusElement,
         informationElement
       );
+
+      if (item.status === 'WAITING') {
+        const count = votes(item);
+        const mine = item.votes?.some(vote => vote.userId === state.currentUser?.id);
+        const voteButton = document.createElement('button');
+        voteButton.type = 'button'; voteButton.className = `pt-vote${mine ? ' voted' : ''}`;
+        voteButton.textContent = `▲ ${count}`;
+        voteButton.title = mine ? 'Tirar meu voto' : 'Votar para tocar antes';
+        voteButton.setAttribute('aria-pressed', String(Boolean(mine)));
+        voteButton.setAttribute('aria-label', `${count} votos. ${voteButton.title}`);
+        voteButton.addEventListener('click', () => votePlaylistItem(item.id, voteButton));
+        listItem.append(voteButton);
+      }
 
       dom.playlistElement.appendChild(
         listItem

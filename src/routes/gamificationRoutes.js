@@ -41,6 +41,22 @@ router.post('/items/:id/purchase', async (req, res) => {
   try { res.json(await gamification.purchase(req.userId, req.params.id)); }
   catch (error) { fail(res, error); }
 });
+router.post('/items/:id/gift', async (req, res) => {
+  try { res.json(await gamification.gift(req.userId, req.params.id, req.body?.username, req.app.get('io'))); }
+  catch (error) { fail(res, error); }
+});
+router.get('/season', async (req, res) => {
+  try { res.json(await gamification.season(req.userId)); }
+  catch (error) { fail(res, error); }
+});
+router.post('/season/:tier/claim', async (req, res) => {
+  try { res.json(await gamification.claimSeason(req.userId, req.params.tier, req.app.get('io'))); }
+  catch (error) { fail(res, error); }
+});
+router.put('/achievements/:id/feature', async (req, res) => {
+  try { res.json(await gamification.feature(req.userId, req.params.id, req.body?.featured !== false)); }
+  catch (error) { fail(res, error); }
+});
 router.put('/items/:id/equip', async (req, res) => {
   try { res.json(await gamification.equip(req.userId, req.params.id, true)); }
   catch (error) { fail(res, error); }
