@@ -27,5 +27,18 @@
     wrap.append(image);
   }
 
-  window.PurpFrames = { apply, url, isAnimated: token => animated.has(token), has: token => images.has(token) || cssFrames.has(token) };
+  // Envolve um avatar pequeno (mensagens, listas) num contêiner e aplica a moldura. Devolve o contêiner.
+  function frameAvatar(avatar, token) {
+    if (!avatar || !(images.has(token) || cssFrames.has(token))) return avatar;
+    let wrap = avatar.parentElement?.classList.contains('pt-frame-wrap') ? avatar.parentElement : null;
+    if (!wrap) {
+      wrap = document.createElement('span'); wrap.className = 'pt-frame-wrap';
+      if (avatar.parentNode) avatar.replaceWith(wrap);
+      wrap.append(avatar);
+    }
+    apply(wrap, avatar, token);
+    return wrap;
+  }
+
+  window.PurpFrames = { apply, frameAvatar, url, isAnimated: token => animated.has(token), has: token => images.has(token) || cssFrames.has(token) };
 })();

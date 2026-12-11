@@ -301,6 +301,7 @@ export function enhanceMessage(element, data, header, content) {
   }
   if (!data.deleted && (data.edited || data.forwarded)) header.querySelector('.message-time')?.after(messageFlags(data));
   if (data.user.nameColor) header.querySelector('.message-username')?.classList.add('pt-name-color', `pt-name-${data.user.nameColor}`);
+  if (data.user.frame) window.PurpFrames?.frameAvatar(element.querySelector('.message-avatar'), data.user.frame);
   const button = document.createElement('button'); button.type = 'button'; button.className = 'message-menu-button';
   button.textContent = '⋯'; button.setAttribute('aria-label', 'Ações da mensagem');
   button.addEventListener('click', () => activeMenuOwner === element ? closeMenu() : openMenu(element, data));

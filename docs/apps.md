@@ -1,5 +1,13 @@
 # Aplicativos Purp
 
+## Beta 30: molduras nas conversas (11/12/2026)
+
+A moldura de avatar equipada aparece também em volta do avatar nas mensagens das salas (públicas e privadas) e na lista de conversas privadas, inclusive as animadas. O servidor envia a moldura junto com o autor de cada mensagem (`user.frame`, ao lado de `user.nameColor`) e com a outra pessoa da conversa privada (`other.frame`); com `relationJoins` isso não acrescenta consultas. No app, `PurpFrames.frameAvatar` (em `avatar-frames.js`, agora carregado também no chat e nas mensagens privadas) envolve o avatar pequeno e aplica a moldura; os estilos ficam em `purp-extras.css`.
+
+Android beta 30: 58771921 bytes, SHA-256 5daa96f7efbd05fc0d4273d2aec1868c08a3f75295787411a19bd93e7c70fe50, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.23: 106930922 bytes, SHA-256 b7ede49dc7cf11341162f6a7e0ef43493af3d0bb198649dd8a10d9c9949c5f2d, sem assinatura de código. Testes automatizados: 65 aprovados, 13 integrações opcionais ignoradas; as integrações ao vivo de chat, mensagens privadas, comunidades e gamificação passaram contra um servidor local.
+
+Publicação: [beta 30](https://github.com/carlosalexandresoares/purp/releases/tag/v0.1.0-beta.30).
+
 ## Beta 29: Purp mais rápido (11/12/2026)
 
 Medição antes da mudança (Chrome, servidor de produção): nenhum arquivo da interface vinha do cache do navegador (`Cache-Control: max-age=0` em tudo), toda chamada da API levava 400 ms ou mais e algumas telas faziam muitas consultas ao banco em sequência (feed "Para você": 12; Recompensas: 28).

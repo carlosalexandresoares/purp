@@ -1,7 +1,7 @@
 import state from "./state.js";
 import dom from "./dom.js";
-import { initializeRichChat, enhanceMessage, navigateTo } from './chat-rich.js?v=12';
-import { initializeLiveChat, sendText, decorate, place, forget, afterHistory } from './chat-live.js?v=2';
+import { initializeRichChat, enhanceMessage, navigateTo } from './chat-rich.js?v=13';
+import { initializeLiveChat, sendText, decorate, place, forget, afterHistory } from './chat-live.js?v=3';
 import { watchDaySeparators } from './day-separators.js?v=1';
 import { initializeChatExtras } from './chat-extras.js?v=1';
 

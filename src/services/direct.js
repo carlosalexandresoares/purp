@@ -46,4 +46,13 @@ function publicMessage(message) {
 
 const DISAPPEARING_OPTIONS = [0, 3600, 86400, 604800];
 
-module.exports = { pair, participant, otherId, access, blocked, canRequest, messageSelect, publicMessage, DISAPPEARING_OPTIONS };
+// Moldura de avatar equipada da outra pessoa da conversa.
+const frameInventory = { where: { equipped: true, item: { type: 'FRAME' } }, take: 1, select: { item: { select: { cssToken: true } } } };
+function withFrame(user) {
+  if (!user) return user;
+  const { inventory, ...rest } = user;
+  return { ...rest, frame: inventory?.[0]?.item.cssToken || null };
+}
+
+module.exports = {
+  frameInventory, withFrame, pair, participant, otherId, access, blocked, canRequest, messageSelect, publicMessage, DISAPPEARING_OPTIONS };

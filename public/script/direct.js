@@ -82,6 +82,8 @@ function avatar(user) {
   if (user.avatar) { const image = document.createElement('img'); image.src = user.avatar; image.alt = ''; element.append(image); }
   else element.textContent = user.username.slice(0, 1).toUpperCase();
   if (user.online) { const dot = document.createElement('i'); dot.className = 'dm-online-dot'; dot.setAttribute('aria-label', 'online'); element.append(dot); }
+  // Moldura comprada na loja em volta do avatar (a bolinha de online continua por cima).
+  if (user.frame && window.PurpFrames) return window.PurpFrames.frameAvatar(element, user.frame);
   return element;
 }
 function readableType(message) {

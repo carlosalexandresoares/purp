@@ -235,3 +235,11 @@ body.st-open { overflow: hidden; }
 .game-ask-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .game-ask-actions button { padding: 9px 16px; border: 0; border-radius: 10px; background: var(--pv-vibrant); color: #fff; font-weight: 800; cursor: pointer; }
 .game-ask-actions .game-ask-cancel { background: var(--pv-surface-2); color: var(--pv-text); }
+
+/* Moldura de avatar nas mensagens das salas e na lista de conversas privadas. */
+.pt-frame-wrap { position: relative; display: inline-grid; flex-shrink: 0; align-self: flex-start; }
+.pt-frame-wrap > .avatar-frame { position: absolute; z-index: 2; left: -28.125%; top: -28.125%; width: 156.25%; height: 156.25%; max-width: none !important; pointer-events: none; user-select: none; }
+.pt-frame-wrap.has-frame > .message-avatar, .pt-frame-wrap.has-frame > .dm-row-avatar { border-width: 0; box-shadow: none; }
+.pt-frame-wrap .dm-online-dot { z-index: 3; }
+.message-avatar.frame-amethyst, .dm-row-avatar.frame-amethyst { box-shadow: 0 0 0 2px #c791ff, 0 0 10px #c38bff91; }
+.message-avatar.frame-ember, .dm-row-avatar.frame-ember { box-shadow: 0 0 0 2px #ffb067, 0 0 10px #ff8a5e91; }

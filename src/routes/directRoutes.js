@@ -141,8 +141,8 @@ router.get('/conversations', async (req, res) => {
       settings: archived ? { some: { userId: req.userId, archived: true } } : { none: { userId: req.userId, archived: true } },
     }, orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }], skip: (page - 1) * 50, take: 51, select: {
       id: true, status: true, requesterId: true, userAId: true, userBId: true, updatedAt: true, disappearingSeconds: true,
-      userA: { select: { id: true, username: true, avatar: true, presenceStatus: true, statusText: true, lastSeenAt: true } },
-      userB: { select: { id: true, username: true, avatar: true, presenceStatus: true, statusText: true, lastSeenAt: true } },
+      userA: { select: { id: true, username: true, avatar: true, presenceStatus: true, statusText: true, lastSeenAt: true, inventory: direct.frameInventory } },
+      userB: { select: { id: true, username: true, avatar: true, presenceStatus: true, statusText: true, lastSeenAt: true, inventory: direct.frameInventory } },
       settings: { where: { userId: req.userId }, select: { muted: true, pinned: true, archived: true } },
       messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, senderId: true, type: true, content: true,
         createdAt: true, deliveredAt: true, readAt: true, deletedAt: true } },
@@ -155,7 +155,7 @@ router.get('/conversations', async (req, res) => {
     const conversations = rows.slice(0, 50).map(item => ({
       id: item.id, status: item.status, disappearingSeconds: item.disappearingSeconds, incomingRequest: item.status === 'PENDING' && item.requesterId !== req.userId,
       outgoingRequest: item.status === 'PENDING' && item.requesterId === req.userId,
-      other: presence.publicOther(io, item.userAId === req.userId ? item.userB : item.userA),
+      other: presence.publicOther(io, direct.withFrame(item.userAId === req.userId ? item.userB : item.userA)),
       settings: item.settings[0] || { muted: false, pinned: false, archived: false },
       lastMessage: item.messages[0] || null, unreadCount: unreadMap.get(item.id) || 0, updatedAt: item.updatedAt,
     }));
@@ -170,7 +170,7 @@ router.get('/conversations/:id', async (req, res) => {
     const otherId = direct.otherId(conversation, req.userId);
     const [other, settings] = await Promise.all([
       prisma.user.findUnique({ where: { id: otherId }, select: {
-        id: true, username: true, avatar: true, presenceStatus: true, statusText: true, lastSeenAt: true,
+        id: true, username: true, avatar: true, presenceStatus: true, statusText: true, lastSeenAt: true, inventory: direct.frameInventory,
       } }),
       prisma.directSettings.findUnique({ where: { conversationId_userId: { conversationId: conversation.id, userId: req.userId } },
         select: { muted: true, pinned: true, archived: true } }),
@@ -179,7 +179,7 @@ router.get('/conversations/:id', async (req, res) => {
     res.json({ conversation: { ...conversation,
       incomingRequest: conversation.status === 'PENDING' && conversation.requesterId !== req.userId,
       outgoingRequest: conversation.status === 'PENDING' && conversation.requesterId === req.userId,
-      other: presence.publicOther(req.app.get('io'), other),
+      other: presence.publicOther(req.app.get('io'), direct.withFrame(other)),
       settings: settings || { muted: false, pinned: false, archived: false },
     } });
   } catch (error) { fail(res, error); }
