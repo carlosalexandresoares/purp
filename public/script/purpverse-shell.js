@@ -1,4 +1,47 @@
 (() => {
+  // Pedidos de /api/auth/me feitos ao mesmo tempo por partes diferentes da página viram um só
+  // (cada parte recebe sua cópia da resposta). Qualquer alteração (POST, PATCH...) descarta o compartilhado.
+  if (!window.__purpSharedFetch) {
+    window.__purpSharedFetch = true;
+    const baseFetch = window.fetch.bind(window);
+    const SHARED = /^\/api\/auth\/me(?:\?|$)/;
+    const SHARE_MS = 3000;
+    const shared = new Map();
+    const authOf = options => {
+      const headers = options?.headers;
+      if (!headers) return '';
+      return headers instanceof Headers ? headers.get('Authorization') || '' : headers.Authorization || headers.authorization || '';
+    };
+    window.fetch = (input, options) => {
+      const method = String(options?.method || (input instanceof Request ? input.method : 'GET')).toUpperCase();
+      if (method !== 'GET' && method !== 'HEAD') { shared.clear(); return baseFetch(input, options); }
+      let path = null;
+      if (typeof input === 'string') try {
+        const url = new URL(input, location.href);
+        if (url.origin === location.origin) path = url.pathname + url.search;
+      } catch { /* endereço inválido: segue normal */ }
+      if (!path || !SHARED.test(path)) return baseFetch(input, options);
+      const key = `${path}|${authOf(options)}`;
+      let request = shared.get(key);
+      if (!request) {
+        // O pedido compartilhado não usa o sinal de cancelamento de ninguém; cada chamador desiste só do seu.
+        request = baseFetch(input, { ...options, signal: undefined });
+        shared.set(key, request);
+        setTimeout(() => { if (shared.get(key) === request) shared.delete(key); }, SHARE_MS);
+        request.then(response => { if (!response.ok) shared.delete(key); }, () => shared.delete(key));
+      }
+      const copy = request.then(response => response.clone());
+      const signal = options?.signal;
+      if (!signal) return copy;
+      if (signal.aborted) return Promise.reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
+      return new Promise((resolve, reject) => {
+        const abort = () => reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
+        signal.addEventListener('abort', abort, { once: true });
+        copy.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
+      });
+    };
+  }
+
   const storageKey = 'purpverse-theme';
   const saved = (() => { try { return localStorage.getItem(storageKey); } catch { return null; } })();
   const preferred = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';

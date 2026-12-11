@@ -151,13 +151,13 @@ function renderPost(post) {
   card.append(actions, comments); return card;
 }
 
-async function loadFeed(reset = true) {
+const feedUrl = () => { const query = new URLSearchParams({ mode }); if (cursor) query.set('cursor', cursor); return `/api/social/feed?${query}`; };
+async function loadFeed(reset = true, prefetched = null) {
   const serial = ++sequence;
   if (reset) { cursor = null; $('feed-list').replaceChildren(); $('feed-status').textContent = 'Carregando posts...'; }
   $('feed-more').disabled = true;
   try {
-    const query = new URLSearchParams({ mode }); if (cursor) query.set('cursor', cursor);
-    const data = await request(`/api/social/feed?${query}`);
+    const data = await (prefetched || request(feedUrl()));
     if (serial !== sequence) return;
     for (const post of data.posts) $('feed-list').append(renderPost(post));
     cursor = data.nextCursor; $('feed-more').classList.toggle('hidden', !cursor);
@@ -212,14 +212,17 @@ $('report-form').addEventListener('submit', async event => {
 
 async function initialize() {
   try {
+    const single = params.get('post');
+    const firstPage = single ? null : request(feedUrl());
+    firstPage?.catch(() => {});
     const [self, membership] = await Promise.all([request('/api/auth/me'), request('/api/social/my-communities')]);
     me = self.user;
     if (typeof io === 'function') window.ChatNotificationBadge?.attachSocket(io({ auth: { token } }));
     for (const room of membership.rooms) for (const id of ['feed-room', 'share-room'])
       $(id).add(new Option(room.name, room.id));
     document.querySelectorAll('[data-feed-mode]').forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.feedMode === mode)));
-    if (params.get('post')) await openSingle(params.get('post'));
-    else await loadFeed();
+    if (single) await openSingle(single);
+    else await loadFeed(true, firstPage);
   } catch (error) { $('feed-status').textContent = error.message; }
 }
 if (token) void initialize();

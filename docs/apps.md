@@ -1,5 +1,21 @@
 # Aplicativos Purp
 
+## Beta 29: Purp mais rápido (11/12/2026)
+
+Medição antes da mudança (Chrome, servidor de produção): nenhum arquivo da interface vinha do cache do navegador (`Cache-Control: max-age=0` em tudo), toda chamada da API levava 400 ms ou mais e algumas telas faziam muitas consultas ao banco em sequência (feed "Para você": 12; Recompensas: 28).
+
+**Banco**: o Prisma passa a usar `relationJoins` (relações carregadas na mesma consulta; o feed caiu de 12 para 3 consultas). As 19 contagens de conquistas e missões viraram uma consulta SQL só (Recompensas: 28 para 9 consultas; conferido contra a versão anterior em todas as contas, 92 comparações sem diferença). O login de cada requisição fica 30 s em cache (limpo ao sair de todos os dispositivos e ao excluir a conta). Perfil, vitrine, stories e eventos buscam em paralelo o que não depende um do outro; a sala Geral é garantida uma vez por processo; as sugestões de pessoas ficam 5 min em cache; o pool do Prisma vai a 10 conexões (`DATABASE_POOL_SIZE` muda).
+
+**Interface (web)**: `src/services/staticAssets.js` calcula uma versão do deploy a partir de `public/` e reescreve em memória os endereços locais de .js e .css para `?v=<versão>`, que ficam guardados por um ano (`immutable`); as páginas sempre revalidam. Cada página ganha `modulepreload` para os módulos que importa (a sala principal pré-carrega 22 em paralelo) e regras de pré-busca das páginas do Purp ao passar o mouse ou tocar num link. Imagens: 1 dia, fotos de perfil versionadas: 1 ano. Ligado no Render (`RENDER`) ou com `NODE_ENV=production`/`PURP_STATIC_CACHE=1`.
+
+**Apps e web**: pedidos simultâneos de `/api/auth/me` viram um só; o feed pede as publicações junto com os dados da conta; o perfil carrega conta, perfil, publicações, vitrine e ranking ao mesmo tempo. O `mini-player.js` era importado com três versões diferentes (três cópias do módulo, e a janela flutuante não recebia a ressincronização); agora é uma só.
+
+Diagnóstico: `GET /api/health` mostra o tempo até o banco (`dbMs`) e há quanto tempo o servidor está ligado; as respostas da API trazem `Server-Timing`.
+
+Android beta 29: 58771249 bytes, SHA-256 f4390850c5b9142b5855af8588b155bcef3afcfb8930ce4eb4c151577b03d74d, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.22: 106930406 bytes, SHA-256 9075097c850d382011f97a11261f3a922eb037b312cbf1293692fc6bd7228188, sem assinatura de código. Testes automatizados: 65 aprovados, 13 integrações opcionais ignoradas; as 9 integrações ao vivo passaram contra um servidor local com o cache ligado.
+
+Publicação: [beta 29](https://github.com/carlosalexandresoares/purp/releases/tag/v0.1.0-beta.29).
+
 ## Beta 28: sem verificação em duas etapas (11/12/2026)
 
 A verificação em duas etapas (código de aplicativo autenticador) foi retirada: sai da área Segurança do perfil, da tela de login e do servidor (rotas `/api/auth/2fa/*` e `/api/auth/login/2fa`, serviço `totp.js`). Nenhuma conta chegou a ligar a verificação. As colunas `totpSecret` e `totpEnabled` continuam no banco, vazias e sem uso, para não exigir uma migração que apague colunas. Dispositivos conectados, "Ouvindo agora" e "Baixar meus dados" continuam.

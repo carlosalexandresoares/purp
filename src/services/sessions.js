@@ -6,6 +6,9 @@ const prisma = require('../database/prisma');
 const CACHE_MS = 60000;
 const TOUCH_MS = 5 * 60000;
 const cache = new Map();
+// Conta existente e corte de tokens antigos, por usuário. Limpo ao sair de todos os dispositivos ou excluir a conta.
+const USER_CACHE_MS = 30000;
+const userCache = new Map();
 
 class SessionError extends Error {}
 
@@ -35,6 +38,16 @@ async function loadSession(sid) {
   return session;
 }
 
+async function loadUser(userId) {
+  const cached = userCache.get(userId);
+  if (cached && cached.until > Date.now()) return cached.user;
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, sessionsValidAfter: true } });
+  if (userCache.size > 20000) userCache.clear();
+  userCache.set(userId, { user, until: Date.now() + USER_CACHE_MS });
+  return user;
+}
+function forgetUser(userId) { userCache.delete(userId); }
+
 function touch(session) {
   if (Date.now() - new Date(session.lastSeenAt).getTime() < TOUCH_MS) return;
   session.lastSeenAt = new Date();
@@ -47,7 +60,7 @@ function touch(session) {
 async function verifyToken(token) {
   const decoded = jwt.verify(token, process.env.JWT_SECRET);
   if (decoded.purpose || typeof decoded.sub !== 'string' || !decoded.sub) throw new jwt.JsonWebTokenError('Token inválido.');
-  const user = await prisma.user.findUnique({ where: { id: decoded.sub }, select: { id: true, sessionsValidAfter: true } });
+  const user = await loadUser(decoded.sub);
   if (!user) return null;
   if (typeof decoded.sid === 'string') {
     const session = await loadSession(decoded.sid);
@@ -90,7 +103,8 @@ async function revokeOthers(userId, currentSid, io) {
     prisma.user.update({ where: { id: userId }, data: { sessionsValidAfter: now } }),
   ]);
   for (const [sid, entry] of cache) if (entry.session?.userId === userId && sid !== currentSid) cache.delete(sid);
+  forgetUser(userId);
   disconnect(io, userId, currentSid);
 }
 
-module.exports = { SessionError, describeDevice, issueToken, verifyToken, list, revoke, revokeOthers };
+module.exports = { SessionError, describeDevice, issueToken, verifyToken, list, revoke, revokeOthers, forgetUser };

@@ -19,35 +19,38 @@ async function profile(req, res) {
       bio: true, xp: true, level: true, createdAt: true, profileVisibility: true,
       _count: { select: { followers: true, following: true, posts: true } },
     };
-    let user;
-    try {
-      user = await prisma.user.findUnique({ where: { id: req.params.id },
-        select: { ...profileSelect, presenceStatus: true, statusText: true, nowPlaying: true } });
-    } catch (error) {
-      if (error.code !== 'P2022') throw error;
-      user = await prisma.user.findUnique({ where: { id: req.params.id }, select: profileSelect });
-      if (user) Object.assign(user, { presenceStatus: 'ONLINE', statusText: null });
-    }
-    if (!user) return res.status(404).json({ message: "Perfil não encontrado." });
-    if (user.profileVisibility === 'PRIVATE' && req.userId !== user.id && !await isSiteAdmin(req.userId))
-      return res.status(403).json({ message: 'Este perfil é privado.' });
-    const follow = req.userId === user.id ? null : await prisma.follow.findUnique({
-      where: { followerId_followedId: { followerId: req.userId, followedId: user.id } },
-    });
-    const [rank, checkin, moderator, blocked, activeStory] = await Promise.all([
-      prisma.user.count({ where: { OR: [{ xp: { gt: user.xp } }, { xp: user.xp, id: { lt: user.id } }] } }),
-      reputation.checkinStatus(user.id),
+    const id = String(req.params.id);
+    const loadUser = async () => {
+      try {
+        return await prisma.user.findUnique({ where: { id }, select: { ...profileSelect, presenceStatus: true, statusText: true, nowPlaying: true } });
+      } catch (error) {
+        if (error.code !== 'P2022') throw error;
+        const user = await prisma.user.findUnique({ where: { id }, select: profileSelect });
+        if (user) Object.assign(user, { presenceStatus: 'ONLINE', statusText: null });
+        return user;
+      }
+    };
+    // Tudo que não depende do perfil carregado vai junto, numa etapa só.
+    const [user, viewerIsAdmin, follow, checkin, moderator, blocked, activeStory] = await Promise.all([
+      loadUser(),
+      isSiteAdmin(req.userId),
+      req.userId === id ? null : prisma.follow.findUnique({ where: { followerId_followedId: { followerId: req.userId, followedId: id } } }),
+      reputation.checkinStatus(id),
       prisma.roomMember.findMany({ where: { userId: req.userId, role: { in: ['OWNER', 'CO_ADMIN'] } }, select: { roomId: true } }),
-      prisma.userBlock.findUnique({ where: { blockerId_blockedId: { blockerId: req.userId, blockedId: user.id } }, select: { blockerId: true } })
+      prisma.userBlock.findUnique({ where: { blockerId_blockedId: { blockerId: req.userId, blockedId: id } }, select: { blockerId: true } })
         .catch(error => { if (error.code === 'P2021') return null; throw error; }),
-      prisma.story.findFirst({ where: { userId: user.id, expiresAt: { gt: new Date() } }, select: { id: true } })
+      prisma.story.findFirst({ where: { userId: id, expiresAt: { gt: new Date() } }, select: { id: true } })
         .catch(error => { if (['P2021', 'P2022'].includes(error.code)) return null; throw error; }),
     ]);
+    if (!user) return res.status(404).json({ message: "Perfil não encontrado." });
+    if (user.profileVisibility === 'PRIVATE' && req.userId !== user.id && !viewerIsAdmin)
+      return res.status(403).json({ message: 'Este perfil é privado.' });
+    const rank = await prisma.user.count({ where: { OR: [{ xp: { gt: user.xp } }, { xp: user.xp, id: { lt: user.id } }] } });
     res.json({
       user: {
         ...user,
         ...reputation.progress(user.xp), rank: rank + 1, checkin,
-        viewerIsModerator: moderator.length > 0 || await isSiteAdmin(req.userId),
+        viewerIsModerator: moderator.length > 0 || viewerIsAdmin,
         viewerModeratedRoomIds: moderator.map(item => item.roomId),
         followersCount: user._count.followers,
         followingCount: user._count.following,
@@ -68,9 +71,14 @@ async function profile(req, res) {
 }
 
 // Sugestões de amizade: amigos de quem você segue e gente das suas comunidades.
+// As sugestões mudam devagar: ficam guardadas 5 minutos por pessoa.
+const SUGGESTION_CACHE_MS = 5 * 60000;
+const suggestionCache = new Map();
 router.get('/people/suggestions', async (req, res) => {
   try {
     const me = req.userId;
+    const cached = suggestionCache.get(me);
+    if (cached && cached.until > Date.now()) return res.json(cached.payload);
     const [following, rooms, blocks] = await Promise.all([
       prisma.follow.findMany({ where: { followerId: me }, take: 500, select: { followedId: true } }),
       prisma.roomMember.findMany({ where: { userId: me }, take: 100, select: { roomId: true } }),
@@ -97,13 +105,16 @@ router.get('/people/suggestions', async (req, res) => {
     const users = await prisma.user.findMany({ where: { id: { in: ranked.map(item => item.id) } },
       select: { id: true, username: true, avatar: true, level: true, bio: true } });
     const byId = new Map(users.map(user => [user.id, user]));
-    res.json({ suggestions: ranked.filter(item => byId.has(item.id)).map(item => {
+    const payload = { suggestions: ranked.filter(item => byId.has(item.id)).map(item => {
       const reasons = [];
       if (item.mutual) reasons.push(item.mutual === 1 ? '1 conexão em comum' : `${item.mutual} conexões em comum`);
       if (item.rooms) reasons.push(item.rooms === 1 ? '1 comunidade em comum' : `${item.rooms} comunidades em comum`);
       if (item.popular) reasons.push('Ativo no Purp');
       return { ...byId.get(item.id), reason: reasons.join(' · ') };
-    }) });
+    }) };
+    if (suggestionCache.size > 5000) suggestionCache.clear();
+    suggestionCache.set(me, { payload, until: Date.now() + SUGGESTION_CACHE_MS });
+    res.json(payload);
   } catch (error) {
     console.error('Erro nas sugestões de amizade:', error);
     res.status(500).json({ message: 'Não foi possível carregar sugestões.' });

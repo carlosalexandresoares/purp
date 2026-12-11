@@ -30,7 +30,8 @@ router.get('/media/:userId/:kind', async (req, res) => {
     });
     if (!image) return res.sendStatus(404);
     res.set({ 'Content-Type': image.mimeType, 'Content-Disposition': 'inline',
-      'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=60' });
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': req.query.v ? 'public, max-age=31536000, immutable' : 'public, max-age=60' });
     return res.send(Buffer.from(image.data));
   } catch (error) {
     console.error('Erro ao carregar imagem do perfil:', error);
@@ -160,6 +161,7 @@ router.delete('/account', authMiddleware, async (req, res) => {
         targetId: user.id, reason: 'Solicitação confirmada com senha.' } });
       await tx.user.delete({ where: { id: user.id } });
     }, { maxWait: 10000, timeout: 60000 });
+    sessions.forgetUser(user.id);
     for (const socket of req.app.get('io').sockets.sockets.values()) if (socket.user?.id === user.id) {
       socket.emit('account-deleted', { message: 'Sua conta foi excluída.' }); socket.disconnect(true);
     }

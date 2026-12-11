@@ -51,8 +51,10 @@ async function createStory(userId, data, io) {
 router.get('/feed', async (req, res) => {
   try {
     const now = new Date();
-    const following = await prisma.follow.findMany({ where: { followerId: req.userId }, take: 500, select: { followedId: true } });
-    const blocks = await prisma.userBlock.findMany({ where: { OR: [{ blockerId: req.userId }, { blockedId: req.userId }] }, select: { blockerId: true, blockedId: true } });
+    const [following, blocks] = await Promise.all([
+      prisma.follow.findMany({ where: { followerId: req.userId }, take: 500, select: { followedId: true } }),
+      prisma.userBlock.findMany({ where: { OR: [{ blockerId: req.userId }, { blockedId: req.userId }] }, select: { blockerId: true, blockedId: true } }),
+    ]);
     const hidden = new Set(blocks.flatMap(item => [item.blockerId, item.blockedId]));
     const ids = [req.userId, ...following.map(item => item.followedId).filter(id => !hidden.has(id))];
     const stories = await prisma.story.findMany({ where: { userId: { in: ids }, expiresAt: { gt: now } },

@@ -123,12 +123,12 @@ router.get('/', async (req, res) => {
     if (roomId) {
       if (!await roomAccess(req, res, roomId)) return;
       roomIds = [roomId];
-    } else if (!await isSiteAdmin(req.userId)) {
-      const memberships = await prisma.roomMember.findMany({ where: { userId: req.userId,
+    } else {
+      const [admin, memberships] = await Promise.all([isSiteAdmin(req.userId), prisma.roomMember.findMany({ where: { userId: req.userId,
         room: { sanctions: { none: { userId: req.userId, type: 'SUSPEND',
           revokedAt: null, expiresAt: { gt: new Date() } } } } },
-        select: { roomId: true } });
-      roomIds = [...new Set(['geral', ...memberships.map(item => item.roomId)])];
+        select: { roomId: true } })]);
+      if (!admin) roomIds = [...new Set(['geral', ...memberships.map(item => item.roomId)])];
     }
     const rows = await prisma.communityEvent.findMany({ where: {
       status: 'SCHEDULED', startsAt: { gte: new Date(Date.now() - 2 * 3600000) },

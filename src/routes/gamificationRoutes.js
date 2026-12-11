@@ -20,10 +20,13 @@ router.get('/overview', async (req, res) => {
 
 router.get('/users/:id/showcase', async (req, res) => {
   try {
-    const user = await prisma.user.findUnique({ where: { id: req.params.id }, select: { id: true } });
+    const id = String(req.params.id);
+    // A conferência de conquistas novas do próprio perfil roda em paralelo; se algo for desbloqueado,
+    // a pessoa recebe a notificação e a medalha aparece na próxima visita.
+    if (req.userId === id) void gamification.syncAchievements(id, req.app.get('io')).catch(error => console.error('Falha ao conferir conquistas:', error));
+    const [user, data] = await Promise.all([prisma.user.findUnique({ where: { id }, select: { id: true } }), gamification.showcase(id)]);
     if (!user) return res.status(404).json({ message: 'Perfil não encontrado.' });
-    if (req.userId === user.id) await gamification.syncAchievements(user.id, req.app.get('io'));
-    res.json(await gamification.showcase(user.id));
+    res.json(data);
   } catch (error) { fail(res, error); }
 });
 

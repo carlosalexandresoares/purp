@@ -151,9 +151,9 @@ function renderStoryAndMusic(user) {
   music.hidden = !user.nowPlaying;
 }
 
-async function loadShowcase(userId) {
+async function loadShowcase(userId, prefetched = null) {
   try {
-    const data = await request(`/api/gamification/users/${encodeURIComponent(userId)}/showcase`);
+    const data = await (prefetched || request(`/api/gamification/users/${encodeURIComponent(userId)}/showcase`));
     if (viewedUser?.id !== userId) return;
     const medals = $('profile-medal-list'); medals.replaceChildren();
     for (const entry of data.achievements) {
@@ -392,22 +392,41 @@ function renderPreviewBar(balance) {
   document.body.classList.add('has-shop-preview');
 }
 
+// Id da conta logada, lido do próprio token (o servidor confere a assinatura em cada pedido).
+function tokenUserId() {
+  try {
+    const part = (localStorage.getItem('authToken') || '').split('.')[1];
+    const sub = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/'))).sub;
+    return typeof sub === 'string' ? sub : null;
+  } catch { return null; }
+}
+
 async function loadProfile() {
   try {
+    // Tudo começa a carregar junto: dados da conta, perfil, publicações, vitrine e ranking.
+    const guessId = targetId || tokenUserId();
+    const early = id => ({
+      profile: request(`/api/users/${encodeURIComponent(id)}`),
+      posts: request(`/api/users/${encodeURIComponent(id)}/posts`),
+      showcase: request(`/api/gamification/users/${encodeURIComponent(id)}/showcase`),
+    });
+    let pending = guessId ? early(guessId) : null;
+    for (const promise of Object.values(pending || {})) promise.catch(() => {});
+    loadRanking(true);
     const me = await request("/api/auth/me");
     currentUserIsSiteAdmin = Boolean(me.user.isSiteAdmin);
     $('site-admin-link').classList.toggle('hidden', !currentUserIsSiteAdmin);
     const id = targetId || me.user.id;
     currentUserId = me.user.id;
-    const profile = await request(`/api/users/${encodeURIComponent(id)}`);
+    if (id !== guessId) pending = early(id);
+    const profile = await pending.profile;
     renderProfile(profile.user);
     if (previewItemId && profile.user.isSelf && !previewItem) await loadPreviewItem();
-    void loadShowcase(id);
+    void loadShowcase(id, pending.showcase);
     try {
-      const posts = await request(`/api/users/${encodeURIComponent(id)}/posts`);
+      const posts = await pending.posts;
       renderPosts(posts.posts);
     } catch (postsError) { message.textContent = postsError.message; }
-    loadRanking(true);
   } catch (error) {
     $("profile-username").textContent = "Não foi possível carregar o perfil";
     $("profile-load-message").textContent = error.message;

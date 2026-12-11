@@ -3,6 +3,7 @@ const prisma = require('../database/prisma');
 const auth = require('../middleware/authMiddleware');
 const { requireSiteAdmin } = require('../middleware/siteAdmin');
 const media = require('../services/chatMedia');
+const sessions = require('../services/sessions');
 
 const router = express.Router();
 router.use(auth, requireSiteAdmin);
@@ -104,6 +105,7 @@ router.delete('/users/:id', async (req, res) => {
         targetType: 'USER', targetId: target.id, reason: 'Excluído pela administração geral.' } });
     }, { maxWait: 10000, timeout: 60000 });
 
+    sessions.forgetUser(target.id);
     const io = req.app.get('io');
     for (const socket of io.sockets.sockets.values()) if (socket.user?.id === target.id) {
       socket.emit('account-deleted', { message: 'Sua conta foi excluída pela administração.' });

@@ -19,7 +19,13 @@ async function privateMember(roomId, userId) {
   return prisma.roomMember.findUnique({ where: { userId_roomId: { userId, roomId } }, select: { role: true } });
 }
 
-async function ensureMainRoom() {
+// A sala Geral só precisa ser garantida uma vez por processo, não a cada listagem.
+let mainRoomReady = null;
+function ensureMainRoom() {
+  mainRoomReady ||= createMainRoom().catch(error => { mainRoomReady = null; throw error; });
+  return mainRoomReady;
+}
+async function createMainRoom() {
   await prisma.room.upsert({
     where: { id: "geral" },
     update: {},

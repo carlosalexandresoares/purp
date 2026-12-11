@@ -32,67 +32,80 @@ function period(now = new Date()) {
     nextWeekDate: next };
 }
 
-async function metrics(userId, db = prisma) {
-  const [messages, posts, rooms, longest, likesReceived, hosted, attended, user, stories, gifts, seasons] = await Promise.all([
-    db.xpEvent.count({ where: { userId, reason: 'MESSAGE_SENT' } }),
-    db.post.count({ where: { userId, sharedPostId: null } }),
-    db.room.count({ where: { ownerId: userId } }),
-    db.checkin.findFirst({ where: { userId }, orderBy: { streak: 'desc' }, select: { streak: true } }),
-    db.postLike.count({ where: { post: { userId } } }),
-    db.liveSession.count({ where: { hostId: userId, status: 'ENDED' } }),
-    db.eventParticipant.count({ where: { userId, attendedAt: { not: null } } }),
-    db.user.findUnique({ where: { id: userId }, select: { level: true } }),
-    db.story.count({ where: { userId } }),
-    db.coinTransaction.count({ where: { userId, reason: 'GIFT' } }),
-    db.seasonClaim.count({ where: { userId, tier: SEASON_TIERS.length } }),
-  ]);
-  if (!user) throw new Error('Usuário não encontrado.');
-  return { MESSAGES: messages, POSTS: posts, ROOMS: rooms, CHECKIN_STREAK: longest?.streak || 0,
-    LIKES_RECEIVED: likesReceived, HOSTED_PROJECTIONS: hosted,
-    EVENTS_ATTENDED: attended, LEVEL: user.level, STORIES: stories, GIFTS_SENT: gifts, SEASON_COMPLETE: seasons };
+// Todas as contagens de conquistas e missões numa consulta só (uma ida ao banco em vez de 19).
+// Datas vão como texto e são convertidas no SQL para comparar exatamente como o Prisma grava (UTC, sem fuso).
+const ts = date => date.toISOString().slice(0, 23).replace('T', ' ');
+async function counters(userId, now = new Date(), db = prisma) {
+  const p = period(now);
+  const nextWeek = p.nextWeekDate.toISOString().slice(0, 10);
+  const [row] = await db.$queryRaw`SELECT
+    (SELECT COUNT(*) FROM "XpEvent" WHERE "userId" = ${userId} AND "reason" = 'MESSAGE_SENT')::int AS "messages",
+    (SELECT COUNT(*) FROM "Post" WHERE "userId" = ${userId} AND "sharedPostId" IS NULL)::int AS "posts",
+    (SELECT COUNT(*) FROM "Room" WHERE "ownerId" = ${userId})::int AS "rooms",
+    (SELECT MAX("streak") FROM "Checkin" WHERE "userId" = ${userId})::int AS "longest",
+    (SELECT COUNT(*) FROM "PostLike" l JOIN "Post" p ON p."id" = l."postId" WHERE p."userId" = ${userId})::int AS "likesReceived",
+    (SELECT COUNT(*) FROM "LiveSession" WHERE "hostId" = ${userId} AND "status" = 'ENDED')::int AS "hosted",
+    (SELECT COUNT(*) FROM "EventParticipant" WHERE "userId" = ${userId} AND "attendedAt" IS NOT NULL)::int AS "attended",
+    (SELECT "level" FROM "User" WHERE "id" = ${userId})::int AS "level",
+    (SELECT COUNT(*) FROM "Story" WHERE "userId" = ${userId})::int AS "stories",
+    (SELECT COUNT(*) FROM "CoinTransaction" WHERE "userId" = ${userId} AND "reason" = 'GIFT')::int AS "gifts",
+    (SELECT COUNT(*) FROM "SeasonClaim" WHERE "userId" = ${userId} AND "tier" = ${SEASON_TIERS.length})::int AS "seasons",
+    (SELECT COUNT(*) FROM "Checkin" WHERE "userId" = ${userId} AND "day" = ${p.day}::date)::int AS "dailyCheckins",
+    (SELECT COUNT(*) FROM "Checkin" WHERE "userId" = ${userId} AND "day" >= ${p.week}::date AND "day" < ${nextWeek}::date)::int AS "weeklyCheckins",
+    (SELECT COUNT(*) FROM "XpEvent" WHERE "userId" = ${userId} AND "reason" = 'MESSAGE_SENT'
+      AND "createdAt" >= ${ts(p.dayStart)}::timestamp AND "createdAt" < ${ts(p.dayEnd)}::timestamp)::int AS "dailyMessages",
+    (SELECT COUNT(*) FROM "Post" WHERE "userId" = ${userId} AND "sharedPostId" IS NULL
+      AND "createdAt" >= ${ts(p.dayStart)}::timestamp AND "createdAt" < ${ts(p.dayEnd)}::timestamp)::int AS "dailyPosts",
+    (SELECT COUNT(*) FROM "Post" WHERE "userId" = ${userId} AND "sharedPostId" IS NULL
+      AND "createdAt" >= ${ts(p.weekStart)}::timestamp AND "createdAt" < ${ts(p.weekEnd)}::timestamp)::int AS "weeklyPosts",
+    (SELECT COUNT(*) FROM "PostLike" WHERE "userId" = ${userId}
+      AND "createdAt" >= ${ts(p.dayStart)}::timestamp AND "createdAt" < ${ts(p.dayEnd)}::timestamp)::int AS "dailyLikes",
+    (SELECT COUNT(*) FROM "MissionClaim" c JOIN "Mission" m ON m."id" = c."missionId" WHERE c."userId" = ${userId}
+      AND c."periodKey" >= ${p.week} AND c."periodKey" <= ${p.day} AND m."cadence" = 'DAILY')::int AS "dailyClaims",
+    (SELECT COUNT(*) FROM "EventParticipant" WHERE "userId" = ${userId}
+      AND "attendedAt" >= ${ts(p.weekStart)}::timestamp AND "attendedAt" < ${ts(p.weekEnd)}::timestamp)::int AS "weeklyEvents"`;
+  if (row.level === null) throw new Error('Usuário não encontrado.');
+  return { period: p, row };
+}
+const metricValues = row => ({ MESSAGES: row.messages, POSTS: row.posts, ROOMS: row.rooms, CHECKIN_STREAK: row.longest || 0,
+  LIKES_RECEIVED: row.likesReceived, HOSTED_PROJECTIONS: row.hosted, EVENTS_ATTENDED: row.attended, LEVEL: row.level,
+  STORIES: row.stories, GIFTS_SENT: row.gifts, SEASON_COMPLETE: row.seasons });
+const missionValues = row => ({
+  DAILY: { CHECKINS: row.dailyCheckins, MESSAGES: row.dailyMessages, POSTS: row.dailyPosts, LIKES_GIVEN: row.dailyLikes },
+  WEEKLY: { CHECKINS: row.weeklyCheckins, POSTS: row.weeklyPosts, DAILY_CLAIMS: row.dailyClaims, EVENTS_ATTENDED: row.weeklyEvents },
+});
+async function metrics(userId, db = prisma) { return metricValues((await counters(userId, new Date(), db)).row); }
+async function missionProgress(userId, now = new Date(), db = prisma) {
+  const { period: p, row } = await counters(userId, now, db);
+  return { period: p, values: missionValues(row) };
+}
+
+// Registra as conquistas com meta atingida (menos as já conhecidas) e avisa a pessoa. Devolve as criadas.
+async function unlockAchievements(userId, catalog, values, io, knownIds) {
+  const eligible = catalog.filter(item => (values[item.metric] || 0) >= item.target && !knownIds?.has(item.id));
+  const created = eligible.length ? await prisma.userAchievement.createManyAndReturn({
+    data: eligible.map(item => ({ userId, achievementId: item.id })), skipDuplicates: true,
+  }) : [];
+  const byId = new Map(catalog.map(item => [item.id, item]));
+  for (const unlocked of created) {
+    const achievement = byId.get(unlocked.achievementId);
+    void notifications.publish({ recipientId: userId, kind: 'ACHIEVEMENT_UNLOCKED',
+      sourceKey: `achievement:${userId}:${achievement.id}`, title: 'Conquista desbloqueada',
+      body: `${achievement.medal} ${achievement.title}`, href: '/gamification.html', io,
+    }).catch(error => console.error('Falha na notificação de conquista:', error));
+  }
+  return created;
 }
 
 async function syncAchievements(userId, io) {
   if (syncRunning.has(userId)) return syncRunning.get(userId);
   const task = (async () => {
     const [catalog, values] = await Promise.all([prisma.achievement.findMany({ orderBy: { target: 'asc' } }), metrics(userId)]);
-    const eligible = catalog.filter(item => (values[item.metric] || 0) >= item.target);
-    const created = eligible.length ? await prisma.userAchievement.createManyAndReturn({
-      data: eligible.map(item => ({ userId, achievementId: item.id })), skipDuplicates: true,
-    }) : [];
-    const byId = new Map(catalog.map(item => [item.id, item]));
-    for (const unlocked of created) {
-      const achievement = byId.get(unlocked.achievementId);
-      void notifications.publish({ recipientId: userId, kind: 'ACHIEVEMENT_UNLOCKED',
-        sourceKey: `achievement:${userId}:${achievement.id}`, title: 'Conquista desbloqueada',
-        body: `${achievement.medal} ${achievement.title}`, href: '/gamification.html', io,
-      }).catch(error => console.error('Falha na notificação de conquista:', error));
-    }
+    await unlockAchievements(userId, catalog, values, io);
     return values;
   })().finally(() => syncRunning.delete(userId));
   syncRunning.set(userId, task);
   return task;
-}
-
-async function missionProgress(userId, now = new Date(), db = prisma) {
-  const p = period(now);
-  const [dailyCheckins, weeklyCheckins, dailyMessages, dailyPosts, weeklyPosts, dailyLikes, dailyClaims, weeklyEvents] = await Promise.all([
-    db.checkin.count({ where: { userId, day: p.dayDate } }),
-    db.checkin.count({ where: { userId, day: { gte: p.weekDate, lt: p.nextWeekDate } } }),
-    db.xpEvent.count({ where: { userId, reason: 'MESSAGE_SENT', createdAt: { gte: p.dayStart, lt: p.dayEnd } } }),
-    db.post.count({ where: { userId, sharedPostId: null, createdAt: { gte: p.dayStart, lt: p.dayEnd } } }),
-    db.post.count({ where: { userId, sharedPostId: null, createdAt: { gte: p.weekStart, lt: p.weekEnd } } }),
-    db.postLike.count({ where: { userId, createdAt: { gte: p.dayStart, lt: p.dayEnd } } }),
-    db.missionClaim.count({ where: { userId, periodKey: { gte: p.week, lte: p.day },
-      mission: { cadence: 'DAILY' } } }),
-    db.eventParticipant.count({ where: { userId,
-      attendedAt: { gte: p.weekStart, lt: p.weekEnd } } }),
-  ]);
-  return { period: p, values: {
-    DAILY: { CHECKINS: dailyCheckins, MESSAGES: dailyMessages, POSTS: dailyPosts, LIKES_GIVEN: dailyLikes },
-    WEEKLY: { CHECKINS: weeklyCheckins, POSTS: weeklyPosts,
-      DAILY_CLAIMS: dailyClaims, EVENTS_ATTENDED: weeklyEvents },
-  } };
 }
 
 async function missionValue(userId, mission, current, db) {
@@ -114,9 +127,10 @@ async function missionValue(userId, mission, current, db) {
 }
 
 async function overview(userId, io) {
-  const values = await syncAchievements(userId, io);
-  const { period: current, values: missionValues } = await missionProgress(userId);
-  const [user, achievements, unlocked, missions, claims, catalog, inventory, transactions] = await Promise.all([
+  const now = new Date();
+  const current = period(now);
+  const [{ row }, user, achievements, unlocked, missions, claims, catalog, inventory, transactions] = await Promise.all([
+    counters(userId, now),
     prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, coinBalance: true } }),
     prisma.achievement.findMany({ orderBy: [{ target: 'asc' }, { id: 'asc' }] }),
     prisma.userAchievement.findMany({ where: { userId }, select: { achievementId: true, unlockedAt: true, coinsClaimedAt: true, featured: true } }),
@@ -129,7 +143,16 @@ async function overview(userId, io) {
     prisma.coinTransaction.findMany({ where: { userId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: 20, select: { id: true, amount: true, balanceAfter: true, reason: true, createdAt: true } }),
   ]);
+  const values = metricValues(row);
+  const missionCounts = missionValues(row);
   const byAchievement = new Map(unlocked.map(item => [item.achievementId, item]));
+  // Conquistas cuja meta acabou de ser atingida são registradas antes da resposta (só quando existem).
+  for (const created of await unlockAchievements(userId, achievements, values, io, new Set(byAchievement.keys())))
+    byAchievement.set(created.achievementId, created);
+  // Se outra parte do servidor registrou a conquista ao mesmo tempo, ela não volta acima: relê só essas.
+  const missing = achievements.filter(item => (values[item.metric] || 0) >= item.target && !byAchievement.has(item.id)).map(item => item.id);
+  if (missing.length) for (const row of await prisma.userAchievement.findMany({ where: { userId, achievementId: { in: missing } },
+    select: { achievementId: true, unlockedAt: true, coinsClaimedAt: true, featured: true } })) byAchievement.set(row.achievementId, row);
   const claimed = new Set(claims.map(item => `${item.missionId}:${item.periodKey}`));
   const owned = new Map(inventory.map(item => [item.itemId, item]));
   return {
@@ -143,7 +166,7 @@ async function overview(userId, io) {
       return { ...base, unlockedAt: unlock?.unlockedAt || null, coinsClaimedAt: unlock?.coinsClaimedAt || null, featured: unlock?.featured || false };
     }),
     missions: missions.map(item => { const periodKey = item.cadence === 'DAILY' ? current.day : current.week;
-      return { ...item, periodKey, progress: Math.min(item.target, missionValues[item.cadence][item.metric] || 0),
+      return { ...item, periodKey, progress: Math.min(item.target, missionCounts[item.cadence][item.metric] || 0),
         claimed: claimed.has(`${item.id}:${periodKey}`) }; }),
     catalog: catalog.map(item => ({ ...item, owned: owned.has(item.id), equipped: owned.get(item.id)?.equipped || false })),
     inventory,

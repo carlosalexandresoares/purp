@@ -42,6 +42,7 @@ const sessions = require('./services/sessions');
 const roomRules = require('./services/roomRules');
 const chatGames = require('./services/chatGames');
 const expiry = require('./services/expiry');
+const { createStaticAssets } = require('./services/staticAssets');
 
 // Donos, coadmins e administradores do site não passam pelo modo lento nem pelo filtro de palavras.
 const isRoomStaff = (socket, roomId) => Boolean(socket.user.isSiteAdmin ||
@@ -54,8 +55,33 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// Servir o frontend da pasta public
-app.use(express.static(path.join(__dirname, "../public")));
+// Tempo gasto pelo servidor em cada chamada da API (aparece na aba Rede do navegador).
+app.use('/api', (req, res, next) => {
+  const start = process.hrtime.bigint();
+  const writeHead = res.writeHead;
+  res.writeHead = function timedWriteHead(...args) {
+    if (!res.headersSent) res.setHeader('Server-Timing', `app;dur=${(Number(process.hrtime.bigint() - start) / 1e6).toFixed(1)}`);
+    return writeHead.apply(this, args);
+  };
+  next();
+});
+// Saúde do servidor e tempo de ida e volta até o banco.
+app.get('/api/health', async (_req, res) => {
+  const start = process.hrtime.bigint();
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    const dbMs = Number(process.hrtime.bigint() - start) / 1e6;
+    res.set({ 'Cache-Control': 'no-store', 'Server-Timing': `db;dur=${dbMs.toFixed(1)}` }).json({ ok: true, dbMs: Math.round(dbMs * 10) / 10, uptimeSeconds: Math.round(process.uptime()) });
+  } catch { res.status(503).set('Cache-Control', 'no-store').json({ ok: false }); }
+});
+
+// Servir o frontend da pasta public, com cache longo por versão do deploy (ver services/staticAssets.js).
+const publicDir = path.join(__dirname, "../public");
+const staticAssets = createStaticAssets(publicDir, {
+  enabled: Boolean(process.env.RENDER || process.env.NODE_ENV === 'production' || process.env.PURP_STATIC_CACHE === '1'),
+});
+app.use(staticAssets.middleware);
+app.use(express.static(publicDir, { setHeaders: staticAssets.setHeaders }));
 app.get('/api/downloads', downloads.status);
 app.get('/api/app-updates/android', downloads.androidUpdate);
 app.get('/api/app-updates/windows', downloads.windowsUpdate);
