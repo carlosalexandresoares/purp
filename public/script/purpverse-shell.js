@@ -55,22 +55,168 @@
 
   // Estilos dos recursos novos (stories, temas, reações...) em todas as páginas.
   if (!document.querySelector('link[data-purp-extras]')) {
-    const extras = document.createElement('link'); extras.rel = 'stylesheet'; extras.href = '/style/purp-extras.css?v=2';
+    const extras = document.createElement('link'); extras.rel = 'stylesheet'; extras.href = '/style/purp-extras.css?v=3';
     extras.dataset.purpExtras = '1'; document.head.append(extras);
   }
 
   // Tema do app comprado na loja: aplicado antes de desenhar a página e sincronizado com a conta.
+  // O tema troca o roxo da marca em todas as folhas de estilo (cores, degradês, sombras) pela cor do tema,
+  // mantendo as outras cores (verde de online, vermelho de erro, dourado das moedas...), e troca o mascote.
   const appThemeKey = 'purp-app-theme';
-  const APP_THEMES = ['sakura', 'ocean', 'forest', 'sunset', 'midnight-gold'];
-  function applyAppTheme(theme) {
-    if (APP_THEMES.includes(theme)) document.documentElement.dataset.appTheme = theme;
-    else delete document.documentElement.dataset.appTheme;
+  const THEME_SPECS = {
+    sakura: { hue: 328, spread: 0.2, sat: 1, dim: 0, meta: '#1a0b14' },
+    ocean: { hue: 205, spread: 0.25, sat: 1, dim: 0.06, meta: '#06121f' },
+    forest: { hue: 146, spread: 0.22, sat: 0.92, dim: 0.13, meta: '#07140d' },
+    sunset: { hue: 22, spread: 0.18, sat: 1, dim: 0.1, meta: '#1a0d08' },
+    'midnight-gold': { hue: 43, spread: 0.08, sat: 1, dim: 0.16, darkSat: 0.16, meta: '#050505' },
+  };
+  const APP_THEMES = Object.keys(THEME_SPECS);
+  const SKIP_SELECTOR = /data-app-theme|pt-theme-sample|pt-entry|pt-name-|st-bg-|frame-(?:ember|amethyst)|theme-(?:night|aurora)/;
+  const COLOR = /#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b|rgba?\([^()]*\)|hsla?\([^()]*\)/gi;
+  let activeSpec = null;
+  let activeTheme = '';
+  const records = [];
+  const seenSheets = new WeakSet();
+  const lightMode = () => document.documentElement.dataset.theme === 'light';
+
+  function parseColor(text) {
+    let r, g, b, a = 1;
+    if (text[0] === '#') {
+      let hex = text.slice(1);
+      if (hex.length <= 4) hex = [...hex].map(char => char + char).join('');
+      r = parseInt(hex.slice(0, 2), 16); g = parseInt(hex.slice(2, 4), 16); b = parseInt(hex.slice(4, 6), 16);
+      if (hex.length === 8) a = parseInt(hex.slice(6, 8), 16) / 255;
+      return { ...rgbToHsl(r, g, b), a, form: hex.length === 8 ? 'hex8' : 'hex' };
+    }
+    const parts = text.slice(text.indexOf('(') + 1, -1).split(/[\s,/]+/).filter(Boolean);
+    if (parts.length < 3 || parts.some(part => /[a-z]/i.test(part.replace(/deg|%/g, '')))) return null;
+    const value = (part, scale) => part.endsWith('%') ? parseFloat(part) / 100 * scale : parseFloat(part);
+    if (parts[3] !== undefined) a = parts[3].endsWith('%') ? parseFloat(parts[3]) / 100 : parseFloat(parts[3]);
+    if (/^hsl/i.test(text)) return { h: parseFloat(parts[0]), s: parseFloat(parts[1]) / 100, l: parseFloat(parts[2]) / 100, a, form: 'func' };
+    r = value(parts[0], 255); g = value(parts[1], 255); b = value(parts[2], 255);
+    return { ...rgbToHsl(r, g, b), a, form: 'func' };
   }
+  function rgbToHsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
+    if (max === min) return { h: 0, s: 0, l };
+    const d = max - min, s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return { h: h * 60, s, l };
+  }
+  function hslToHex(h, s, l, a) {
+    const k = n => (n + h / 30) % 12, m = s * Math.min(l, 1 - l);
+    const f = n => Math.round(255 * (l - m * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)))).toString(16).padStart(2, '0');
+    return `#${f(0)}${f(8)}${f(4)}${a < 1 ? Math.round(a * 255).toString(16).padStart(2, '0') : ''}`;
+  }
+  // Roxo, violeta, índigo e magenta da marca (com saturação perceptível) mudam; o resto fica.
+  function mapColor(text, spec) {
+    const color = parseColor(text);
+    if (!color || color.s < 0.12) return text;
+    const h = ((color.h % 360) + 360) % 360;
+    // Os fundos escuros azul-marinho da marca também entram; azuis claros e vivos ficam.
+    if (h > 340 || h < (color.l < 0.32 ? 218 : color.s < 0.6 ? 221 : 232)) return text;
+    let { s, l } = color;
+    const hue = (spec.hue + (h - 280) * spec.spread + 360) % 360;
+    if (l < 0.22) s *= spec.darkSat ?? 0.85;
+    else s = Math.min(1, s * spec.sat);
+    // Amarelo, laranja e verde parecem mais claros que o roxo: escurece os tons médios para o texto branco continuar legível.
+    const bump = Math.max(0, 1 - Math.abs(l - 0.55) / 0.22);
+    l = Math.max(0, l - spec.dim * bump * (lightMode() ? 1.2 : 1));
+    return hslToHex(hue, s, l, color.a);
+  }
+  function recolorValue(value, spec) { return value.replace(COLOR, match => mapColor(match, spec)); }
+
+  function collect(rules, list) {
+    for (const rule of rules) {
+      if (rule.styleSheet) { try { collectSheet(rule.styleSheet, list); } catch { /* outra origem */ } continue; }
+      if (rule.selectorText && SKIP_SELECTOR.test(rule.selectorText)) continue;
+      if (rule.style) {
+        for (let index = 0; index < rule.style.length; index += 1) {
+          const prop = rule.style[index];
+          const value = rule.style.getPropertyValue(prop);
+          if (!value || !COLOR.test(value)) { COLOR.lastIndex = 0; continue; }
+          COLOR.lastIndex = 0;
+          list.push({ style: rule.style, prop, value, priority: rule.style.getPropertyPriority(prop) });
+        }
+      }
+      if (rule.cssRules && !(rule.name && SKIP_SELECTOR.test(rule.name))) collect(rule.cssRules, list);
+    }
+  }
+  function collectSheet(sheet, list) {
+    if (seenSheets.has(sheet)) return;
+    let rules;
+    try { rules = sheet.cssRules; } catch { return; }
+    if (sheet.href && new URL(sheet.href).origin !== location.origin) return;
+    seenSheets.add(sheet);
+    collect(rules, list);
+  }
+  function paint(list) {
+    for (const record of list) {
+      const next = activeSpec ? recolorValue(record.value, activeSpec) : record.value;
+      if (record.style.getPropertyValue(record.prop) !== next) record.style.setProperty(record.prop, next, record.priority);
+    }
+  }
+  function scanSheets() {
+    const fresh = [];
+    for (const sheet of document.styleSheets) collectSheet(sheet, fresh);
+    if (!fresh.length) return;
+    records.push(...fresh);
+    if (activeSpec) paint(fresh);
+  }
+
+  const MASCOT = /\/image\/purp-mascot\.png|\/image\/mascot\/[a-z-]+\.png/;
+  const mascotUrl = () => activeTheme ? `/image/mascot/${activeTheme}.png` : '/image/purp-mascot.png';
+  function swapMascots(root = document) {
+    const url = mascotUrl();
+    for (const image of root.querySelectorAll?.('img[src*="mascot"]:not([data-keep-mascot]), link[rel~="icon"][href*="mascot"]') || []) {
+      const attr = image.tagName === 'LINK' ? 'href' : 'src';
+      const current = image.getAttribute(attr) || '';
+      if (MASCOT.test(current) && !current.endsWith(url)) image.setAttribute(attr, current.replace(MASCOT, url));
+    }
+  }
+
+  function applyAppTheme(theme) {
+    const next = APP_THEMES.includes(theme) ? theme : '';
+    if (next) document.documentElement.dataset.appTheme = next;
+    else delete document.documentElement.dataset.appTheme;
+    const changed = next !== activeTheme;
+    activeTheme = next; activeSpec = THEME_SPECS[next] || null;
+    document.documentElement.style.setProperty('--pv-logo', `url('${mascotUrl()}')`);
+    if (activeSpec) scanSheets();
+    if (changed) paint(records);
+    swapMascots();
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta && activeSpec && !lightMode()) meta.setAttribute('content', activeSpec.meta);
+  }
+  // Folhas e imagens que chegam depois (CSS injetado, avatares, telas abertas pelo JavaScript).
+  document.addEventListener('load', event => {
+    if (!activeSpec) return;
+    if (event.target?.tagName === 'LINK' || event.target?.tagName === 'STYLE') scanSheets();
+  }, true);
+  new MutationObserver(mutations => {
+    if (!activeTheme) return;
+    let sheets = false;
+    for (const mutation of mutations) {
+      if (mutation.type === 'attributes') {
+        if (mutation.attributeName === 'data-theme' && mutation.target === document.documentElement) { paint(records); continue; }
+        swapMascots(mutation.target.parentNode || document); continue;
+      }
+      for (const node of mutation.addedNodes) {
+        if (node.nodeType !== 1) continue;
+        if (node.tagName === 'STYLE' || node.tagName === 'LINK') sheets = true;
+        if (node.tagName === 'IMG' || node.tagName === 'LINK') swapMascots(node.parentNode || document);
+        else if (node.firstElementChild) swapMascots(node);
+      }
+    }
+    if (sheets) scanSheets();
+  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'href', 'data-theme'] });
   window.PurpAppTheme = { set(theme) {
     try { if (theme) localStorage.setItem(appThemeKey, theme); else localStorage.removeItem(appThemeKey); } catch { /* sem armazenamento */ }
     applyAppTheme(theme);
   } };
-  applyAppTheme((() => { try { return localStorage.getItem(appThemeKey); } catch { return null; } })());
+  applyAppTheme((() => { try { return localStorage.getItem(appThemeKey); } catch { return null; } })() || '');
+  document.addEventListener('DOMContentLoaded', () => { if (activeSpec) { scanSheets(); swapMascots(); } });
   function syncAccount() {
     const token = (() => { try { return localStorage.getItem('authToken'); } catch { return null; } })();
     if (!token || window !== window.top) return;

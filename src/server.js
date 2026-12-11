@@ -654,14 +654,16 @@ io.use(async (socket, next) => {
 // Quem equipou um efeito de entrada é anunciado para quem já está na sala.
 async function announceEntry(socket, roomId) {
   if (socket.user.presenceStatus === 'INVISIBLE') return;
-  const key = `${roomId}:${socket.user.id}`;
-  if (Date.now() - (entryEffectShown.get(key) || 0) < 10 * 60000) return;
   const equipped = await prisma.userInventory.findFirst({ where: { userId: socket.user.id, equipped: true,
     item: { type: 'ENTRY_EFFECT' } }, select: { item: { select: { cssToken: true } } } });
   if (!equipped) return;
+  const payload = { roomId, userId: socket.user.id, username: socket.user.username, effect: equipped.item.cssToken };
+  // Quem entra sempre vê o próprio efeito; os outros veem no máximo uma vez a cada 3 minutos por pessoa e sala.
+  socket.emit('room-entry-effect', { ...payload, self: true });
+  const key = `${roomId}:${socket.user.id}`;
+  if (Date.now() - (entryEffectShown.get(key) || 0) < 3 * 60000) return;
   entryEffectShown.set(key, Date.now());
-  socket.to(roomId).emit('room-entry-effect', { roomId, userId: socket.user.id, username: socket.user.username,
-    effect: equipped.item.cssToken });
+  socket.to(roomId).emit('room-entry-effect', payload);
 }
 setInterval(() => {
   const limit = Date.now() - 10 * 60000;

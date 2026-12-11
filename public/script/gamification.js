@@ -105,10 +105,12 @@ function itemSample(item) {
   if (item.type === 'APP_THEME') {
     const sample = element('div', '', `game-sample pt-theme-sample`); sample.dataset.appThemeSample = item.cssToken;
     for (let index = 0; index < 4; index += 1) sample.append(element('span', ''));
+    const mascot = document.createElement('img'); mascot.src = `/image/mascot/${item.cssToken}.png`; mascot.alt = '';
+    mascot.dataset.keepMascot = ''; mascot.className = 'pt-theme-mascot'; sample.append(mascot);
     return sample;
   }
   if (item.type === 'NAME_COLOR') {
-    const sample = element('div', '', 'game-sample');
+    const sample = element('div', '', 'game-sample game-sample-name');
     sample.append(element('strong', 'SeuNome', `pt-name-color pt-name-${item.cssToken}`));
     return sample;
   }

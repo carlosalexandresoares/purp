@@ -1,5 +1,17 @@
 # Aplicativos Purp
 
+## Beta 31: temas no app inteiro e efeitos de entrada (11/12/2026)
+
+**Temas do app** (Sakura, Oceano, Floresta, Pôr do sol, Meia-noite dourada) agora mudam todas as telas, no modo escuro e no claro. O `purpverse-shell.js` percorre as folhas de estilo da página (inclusive as carregadas depois) e troca os tons roxos, violeta, índigo e magenta e os fundos azul-marinho da marca pela cor do tema, em cores, degradês, bordas e sombras. As outras cores ficam: verde de online, vermelho de erro, dourado das moedas, cores de nível, de cargos e dos itens da loja. Ao trocar ou tirar o tema, as cores originais voltam sem recarregar a página. As regras antigas, que só redefiniam algumas variáveis e deixavam cartões escuros no modo claro, saíram. O mascote do Purp muda de cor com o tema (`/image/mascot/<tema>.png`) no menu, nos cabeçalhos, nas telas vazias, no ícone da aba e na prévia da loja.
+
+**Efeito de entrada**: quem entra numa sala agora vê o próprio efeito ("Você chegou pegando fogo!"). Antes o servidor mandava o efeito só para os outros, e com intervalo de 10 minutos. Os outros participantes passam a vê-lo no máximo uma vez a cada 3 minutos por pessoa e sala. O banner fica acima de tudo, com contorno e sombra no texto, e continua visível quando o aparelho tem as animações desligadas. Antes, nesse caso, ele sumia na hora.
+
+**Loja**: as prévias dos efeitos de entrada ficaram legíveis, e as de "Nome em chamas" e "Nome arco-íris", que apareciam vazias, voltaram a mostrar o nome.
+
+Android beta 31: 59179186 bytes, SHA-256 70f2d593801a59c4c85a7198b518cf5369340b6b431efbaf0605ef2596d7d439, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.24: 107323907 bytes, SHA-256 ae5733c2f705cdc4f0bf5b5c0924072a5a3751b79630cf27dd11630afbd9e807, sem assinatura de código. Testes automatizados: 65 aprovados, 13 integrações opcionais ignoradas; as integrações ao vivo passaram contra um servidor local; o efeito de entrada foi conferido com dois usuários de teste; os cinco temas foram conferidos em 11 telas sem erros de JavaScript.
+
+Publicação: [beta 31](https://github.com/carlosalexandresoares/purp/releases/tag/v0.1.0-beta.31).
+
 ## Beta 30: molduras nas conversas (11/12/2026)
 
 A moldura de avatar equipada aparece também em volta do avatar nas mensagens das salas (públicas e privadas) e na lista de conversas privadas, inclusive as animadas. O servidor envia a moldura junto com o autor de cada mensagem (`user.frame`, ao lado de `user.nameColor`) e com a outra pessoa da conversa privada (`other.frame`); com `relationJoins` isso não acrescenta consultas. No app, `PurpFrames.frameAvatar` (em `avatar-frames.js`, agora carregado também no chat e nas mensagens privadas) envolve o avatar pequeno e aplica a moldura; os estilos ficam em `purp-extras.css`.

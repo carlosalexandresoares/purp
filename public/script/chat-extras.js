@@ -58,15 +58,18 @@ async function loadExtras() {
 /* ---------- Efeito de entrada ---------- */
 const ENTRY_TEXT = { stars: '✨ {name} chegou trazendo as estrelas!', sakura: '🌸 {name} chegou entre pétalas!',
   fire: '🔥 {name} chegou pegando fogo!', thunder: '⚡ {name} chegou como um raio!' };
-function entryEffect({ username, effect }) {
-  const banner = document.createElement('div'); banner.className = `pt-entry pt-entry-${effect}`; banner.setAttribute('role', 'status');
-  banner.textContent = (ENTRY_TEXT[effect] || '✨ {name} chegou!').replace('{name}', username);
+function entryEffect({ username, effect, self }) {
+  document.querySelectorAll('.pt-entry').forEach(old => old.remove());
+  const banner = document.createElement('div'); banner.className = `pt-entry pt-entry-${ENTRY_TEXT[effect] ? effect : 'stars'}`; banner.setAttribute('role', 'status');
+  const label = document.createElement('span'); label.className = 'pt-entry-label';
+  label.textContent = (ENTRY_TEXT[effect] || '✨ {name} chegou!').replace('{name}', self ? 'Você' : username);
+  banner.append(label);
   for (let index = 0; index < 14; index += 1) {
     const particle = document.createElement('i'); particle.className = 'pt-entry-particle';
     particle.style.left = `${Math.random() * 100}%`; particle.style.animationDelay = `${Math.random() * 0.8}s`;
     banner.append(particle);
   }
-  (dom.messages.parentElement || document.body).append(banner);
+  document.body.append(banner);
   setTimeout(() => banner.remove(), 4200);
 }
 
