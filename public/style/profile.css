@@ -41,8 +41,8 @@ button { cursor: pointer; }
 .profile-medals > a:hover { text-decoration: underline; }
 .profile-avatar.frame-amethyst { border-color: #c791ff; box-shadow: 0 0 0 3px #664393, 0 0 24px #c38bff91; }
 .profile-avatar.frame-ember { border-color: #ffb067; box-shadow: 0 0 0 3px #994c42, 0 0 24px #ff8a5e91; }
-.profile-card.theme-aurora .profile-banner { background: radial-gradient(circle at 20% 20%, #ce7fdc, #7447ab 45%, #243569); }
-.profile-card.theme-night .profile-banner { background: radial-gradient(circle at 75% 15%, #6984ca, #2f3267 45%, #101b37); }
+.profile-card.theme-aurora .profile-banner { background-image: radial-gradient(circle at 20% 20%, #ce7fdc, #7447ab 45%, #243569); }
+.profile-card.theme-night .profile-banner { background-image: radial-gradient(circle at 75% 15%, #6984ca, #2f3267 45%, #101b37); }
 .reputation-detail { margin: 9px 0 0; color: #c9d4eb; font-size: 13px; }
 .reputation-panel { margin-top: 16px; padding: 19px 22px; border: 1px solid #55415c; border-radius: 16px; background: #241f38; text-align: left; }
 .reputation-panel h2 { margin: 0 0 10px; color: #ffbd70; font-size: 18px; }

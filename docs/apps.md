@@ -1,5 +1,15 @@
 # Aplicativos Purp
 
+## Beta 22: banner do perfil e notificações no esquema do Chat-Ruvolo (11/12/2026)
+
+O banner do perfil volta a cobrir a faixa inteira quando o perfil usa um tema (aurora ou noite): a regra do tema usava o atalho `background` e apagava o `background-size: cover`, o que fazia o GIF repetir no computador e aparecer ampliado no celular.
+
+Notificações como no Chat-Ruvolo: o título da aba mostra "(N)" e o ícone da aba ganha a bolinha vermelha com o número de notificações não lidas; o ícone do app instalado (PWA) também mostra o número onde o sistema permite. Uma nova notificação toca o mesmo som "plim" das conversas, exceto quando a própria página já trata a mensagem (mensagens privadas abertas ou a sala aberta). Com a janela fora de foco, o navegador mostra um aviso na tela que leva ao link da notificação; ele usa a mesma etiqueta do Web Push, então os dois não aparecem em dobro. Em Notificações → Preferências e dispositivos há "Som das notificações", "Testar o som" e "Ativar avisos na tela".
+
+Android beta 22: 58290553 bytes, SHA-256 64f08e9b5480b69b3d09d897a611e1e610f22f8649a09c85d0fe037eeb5569d8, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.15: 106466206 bytes, SHA-256 f7a811ec81827cc991abcae35966371567e50b27114bc1a7c00d577541e7becf, sem assinatura de código. Testes automatizados: 59 aprovados, 12 integrações opcionais ignoradas.
+
+Publicação: [beta 22](https://github.com/carlosalexandresoares/purp/releases/tag/v0.1.0-beta.22).
+
 ## Beta 21: fundo de galáxia na tela inicial (11/12/2026)
 
 No tema escuro, a tela inicial ganha um céu estrelado discreto com uma nebulosa roxa suave atrás do conteúdo. Algumas estrelas piscam devagar; o efeito fica parado quando o sistema pede movimento reduzido. O tema claro não mudou. O efeito é só CSS (`public/style/purpverse.css`), sem imagens novas.

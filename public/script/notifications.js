@@ -1,3 +1,4 @@
+import { soundOn, setSound, playSound } from './chat-sound.js?v=1';
 const $ = id => document.getElementById(id);
 const token = localStorage.getItem('authToken');
 if (!token) location.replace('/login.html');
@@ -202,7 +203,29 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('mess
   if (event.data?.type === 'notifications-updated') loadList(true);
 });
 
+// Som e avisos na tela, como no Chat-Ruvolo. O som vale para todo o app (salas e privadas).
+$('notification-sound').checked = soundOn();
+$('notification-sound').addEventListener('change', () => {
+  setSound($('notification-sound').checked);
+  if ($('notification-sound').checked) playSound(true); // amostra do som ao ligar
+  $('notices-status').textContent = $('notification-sound').checked ? 'Som das notificações ligado.' : 'Som das notificações desligado.';
+});
+$('notification-sound-test').addEventListener('click', () => playSound(true));
+function updateNoticeButton() {
+  const supported = !window.PurpNativePush && !window.purpDesktop && 'Notification' in window && isSecureContext;
+  $('enable-notices').classList.toggle('hidden', !supported || Notification.permission !== 'default');
+  if (supported && Notification.permission === 'granted') $('notices-status').textContent = 'Avisos na tela ativos quando o Purp estiver em segundo plano.';
+  if (supported && Notification.permission === 'denied') $('notices-status').textContent = 'Os avisos na tela foram bloqueados no navegador.';
+}
+$('enable-notices').addEventListener('click', async () => {
+  const result = await Notification.requestPermission();
+  $('notices-status').textContent = result === 'granted' ? 'Avisos na tela ativados.' : 'Os avisos na tela foram bloqueados no navegador.';
+  updateNoticeButton();
+});
+updateNoticeButton();
+
 await loadList(true);
 await loadPreferences();
 try { pushConfig = await request('/push/config'); await updatePushControls(); await loadDevices(); }
 catch (error) { $('push-status').textContent = error.message; }
+
