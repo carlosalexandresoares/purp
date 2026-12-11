@@ -6,10 +6,9 @@ const path = require('node:path');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const prisma = require('../src/database/prisma');
-const totp = require('../src/services/totp');
 const io = require(path.join(__dirname, '../node_modules/socket.io/client-dist/socket.io.js'));
 
-test('atualização grande: sessões, 2FA, stories, regras de sala, cargos, minijogos, DMs e temporada', {
+test('atualização grande: sessões, stories, regras de sala, cargos, minijogos, DMs e temporada', {
   skip: process.env.RUN_BIG_UPDATE_LIVE_TESTS !== '1' && 'Defina RUN_BIG_UPDATE_LIVE_TESTS=1 com servidor local e banco migrado',
   timeout: 240000,
 }, async () => {
@@ -49,21 +48,12 @@ test('atualização grande: sessões, 2FA, stories, regras de sala, cargos, mini
     assert.ok(login.token);
     const sessions = await json(await call(login.token, '/api/auth/sessions'));
     assert.equal(sessions.sessions.length, 1);
-    const me = await json(await call(login.token, '/api/auth/me'));
-    assert.equal(me.user?.totpEnabled ?? me.totpEnabled, false);
 
-    // 2FA: ligar exige código; login passa a pedir o segundo passo.
-    const setup = await json(await call(login.token, '/api/auth/2fa/setup', 'POST'));
-    assert.equal((await call(login.token, '/api/auth/2fa/enable', 'POST', { code: '000000' })).status, 400);
-    await json(await call(login.token, '/api/auth/2fa/enable', 'POST', { code: totp.codeAt(setup.secret, Math.floor(Date.now() / 30000)) }));
-    const step = await json(await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    // Segundo login cria outra sessão; 'sair dos outros' derruba a primeira.
+    const second = await json(await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: ana.email, password: 'senha-teste-123' }) }));
-    assert.equal(step.twoFactorRequired, true);
-    assert.ok(!step.token);
-    assert.equal((await call(step.ticket, '/api/auth/me')).status, 401, 'o ticket de 2FA não pode servir como token');
-    const second = await json(await fetch(`${base}/api/auth/login/2fa`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ticket: step.ticket, code: totp.codeAt(setup.secret, Math.floor(Date.now() / 30000)) }) }));
     assert.ok(second.token);
+    assert.equal((await json(await call(second.token, '/api/auth/sessions'))).sessions.length, 2);
     await json(await call(second.token, '/api/auth/sessions/revoke-others', 'POST'));
     assert.equal((await call(login.token, '/api/auth/me')).status, 401, 'sessão encerrada continua valendo');
     assert.equal((await call(second.token, '/api/auth/me')).status, 200);

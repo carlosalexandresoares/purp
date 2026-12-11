@@ -1,4 +1,4 @@
-// "Ouvindo agora", verificação em duas etapas, dispositivos conectados e exportação de dados.
+// "Ouvindo agora", dispositivos conectados e exportação de dados.
 (() => {
   const $ = id => document.getElementById(id);
   const token = () => localStorage.getItem('authToken');
@@ -15,16 +15,10 @@
   function say(id, text, type = '') { const element = $(id); element.textContent = text; element.className = `form-message ${type}`; }
   const when = value => new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 
-  /* ---------- Ouvindo agora e estado da 2FA ---------- */
+  /* ---------- Ouvindo agora ---------- */
   async function loadMe() {
     const { user } = await api('/me');
     $('now-playing').value = user.nowPlaying || '';
-    $('twofa-state').textContent = user.totpEnabled
-      ? 'Ligada. Ao entrar, além da senha, pediremos um código do seu aplicativo autenticador.'
-      : 'Desligada. Ligue para que só quem tem o seu celular consiga entrar, mesmo sabendo sua senha.';
-    $('twofa-start').classList.toggle('hidden', user.totpEnabled);
-    $('twofa-disable-form').classList.toggle('hidden', !user.totpEnabled);
-    $('twofa-setup').classList.add('hidden');
   }
   async function saveNowPlaying(value) {
     try { await api('/now-playing', { method: 'PATCH', body: JSON.stringify({ nowPlaying: value }) }); say('now-playing-status', value ? 'Salvo no seu perfil.' : 'Removido do perfil.', 'success'); }
@@ -32,31 +26,6 @@
   }
   $('now-playing-form').addEventListener('submit', event => { event.preventDefault(); saveNowPlaying($('now-playing').value.trim() || null); });
   $('now-playing-clear').addEventListener('click', () => { $('now-playing').value = ''; saveNowPlaying(null); });
-
-  $('twofa-start').addEventListener('click', async () => {
-    try {
-      const data = await api('/2fa/setup', { method: 'POST' });
-      $('twofa-secret').textContent = data.secret.replace(/(.{4})/g, '$1 ').trim();
-      $('twofa-link').href = data.otpauthUrl;
-      $('twofa-setup').classList.remove('hidden'); $('twofa-start').classList.add('hidden');
-      $('twofa-enable-code').focus(); say('twofa-status', '');
-    } catch (error) { say('twofa-status', error.message, 'error'); }
-  });
-  $('twofa-enable-form').addEventListener('submit', async event => {
-    event.preventDefault();
-    try {
-      await api('/2fa/enable', { method: 'POST', body: JSON.stringify({ code: $('twofa-enable-code').value.trim() }) });
-      $('twofa-enable-code').value = ''; await loadMe(); say('twofa-status', 'Verificação em duas etapas ligada.', 'success');
-    } catch (error) { say('twofa-status', error.message, 'error'); }
-  });
-  $('twofa-disable-form').addEventListener('submit', async event => {
-    event.preventDefault();
-    try {
-      await api('/2fa/disable', { method: 'POST', body: JSON.stringify({ password: $('twofa-disable-password').value, code: $('twofa-disable-code').value.trim() }) });
-      $('twofa-disable-password').value = ''; $('twofa-disable-code').value = '';
-      await loadMe(); say('twofa-status', 'Verificação em duas etapas desligada.', 'success');
-    } catch (error) { say('twofa-status', error.message, 'error'); }
-  });
 
   /* ---------- Dispositivos ---------- */
   async function loadSessions() {

@@ -7,14 +7,9 @@ function showMessage(message, type) {
   messageElement.className = `form-message ${type}`;
 }
 
-const twoFactorForm = document.getElementById('two-factor-form');
-const twoFactorMessage = document.getElementById('two-factor-message');
-let twoFactorTicket = null;
-
 function finishLogin(data) {
   localStorage.setItem("authToken", data.token);
   showMessage("Login realizado! Redirecionando...", "success");
-  twoFactorMessage.textContent = 'Login realizado! Redirecionando...';
   setTimeout(() => {
     const invite = sessionStorage.getItem('purpInviteReturn');
     sessionStorage.removeItem('purpInviteReturn');
@@ -22,28 +17,6 @@ function finishLogin(data) {
       ? invite : "/perfil.html";
   }, 1000);
 }
-
-function showTwoFactor(show) {
-  form.hidden = show; form.classList.toggle('hidden', show);
-  twoFactorForm.hidden = !show; twoFactorForm.classList.toggle('hidden', !show);
-  if (show) document.getElementById('two-factor-code').focus();
-}
-
-twoFactorForm.addEventListener('submit', async event => {
-  event.preventDefault();
-  const button = document.getElementById('two-factor-submit');
-  button.disabled = true; twoFactorMessage.className = 'form-message'; twoFactorMessage.textContent = '';
-  try {
-    const response = await fetch('/api/auth/login/2fa', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ticket: twoFactorTicket, code: document.getElementById('two-factor-code').value.trim() }) });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message || 'Código incorreto.');
-    finishLogin(data);
-  } catch (error) {
-    twoFactorMessage.className = 'form-message error'; twoFactorMessage.textContent = error.message;
-  } finally { button.disabled = false; }
-});
-document.getElementById('two-factor-cancel').addEventListener('click', () => { twoFactorTicket = null; showTwoFactor(false); });
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -78,12 +51,6 @@ form.addEventListener("submit", async (event) => {
 
     if (!response.ok) {
       throw new Error(data.message || "Não foi possível entrar.");
-    }
-
-    if (data.twoFactorRequired) {
-      twoFactorTicket = data.ticket;
-      showTwoFactor(true);
-      return;
     }
 
     finishLogin(data);

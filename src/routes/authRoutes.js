@@ -9,7 +9,6 @@ const prisma = require('../database/prisma');
 const bcrypt = require('bcrypt');
 const media = require('../services/chatMedia');
 const sessions = require('../services/sessions');
-const totp = require('../services/totp');
 const antiSpam = require('../services/antiSpam');
 
 const imageUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 2 } })
@@ -41,7 +40,6 @@ router.get('/media/:userId/:kind', async (req, res) => {
 
 router.post("/register", authController.register);
 router.post("/login", authController.login);
-router.post('/login/2fa', authController.loginTwoFactor);
 
 router.get(
   "/me",
@@ -81,40 +79,6 @@ router.post('/sessions/revoke-others', authMiddleware, async (req, res) => {
 router.post('/logout', authMiddleware, async (req, res) => {
   try { if (req.sessionId) await sessions.revoke(req.userId, req.sessionId, null); res.json({ loggedOut: true }); }
   catch (error) { console.error('Erro ao sair:', error); res.status(500).json({ message: 'Não foi possível sair.' }); }
-});
-
-/* ---------- Verificação em duas etapas ---------- */
-router.post('/2fa/setup', authMiddleware, async (req, res) => {
-  try {
-    const user = await prisma.user.findUnique({ where: { id: req.userId }, select: { email: true, totpEnabled: true } });
-    if (user.totpEnabled) return res.status(409).json({ message: 'A verificação em duas etapas já está ligada.' });
-    const secret = totp.generateSecret();
-    await prisma.user.update({ where: { id: req.userId }, data: { totpSecret: secret } });
-    res.json({ secret, otpauthUrl: totp.otpauthUrl(secret, user.email) });
-  } catch (error) { console.error('Erro ao preparar 2FA:', error); res.status(500).json({ message: 'Não foi possível preparar a verificação.' }); }
-});
-router.post('/2fa/enable', authMiddleware, async (req, res) => {
-  try {
-    if (!antiSpam.allowAuth(`2fa-enable:${req.userId}`, 10, 15 * 60000)) return res.status(429).json({ message: 'Muitas tentativas. Aguarde um pouco.' });
-    const user = await prisma.user.findUnique({ where: { id: req.userId }, select: { totpSecret: true, totpEnabled: true } });
-    if (user.totpEnabled) return res.status(409).json({ message: 'A verificação em duas etapas já está ligada.' });
-    if (!user.totpSecret || !totp.verify(user.totpSecret, String(req.body?.code || ''))) return res.status(400).json({ message: 'Código incorreto. Confira a hora do celular e tente de novo.' });
-    await prisma.user.update({ where: { id: req.userId }, data: { totpEnabled: true } });
-    res.json({ enabled: true });
-  } catch (error) { console.error('Erro ao ligar 2FA:', error); res.status(500).json({ message: 'Não foi possível ligar a verificação.' }); }
-});
-router.post('/2fa/disable', authMiddleware, async (req, res) => {
-  try {
-    if (!antiSpam.allowAuth(`2fa-disable:${req.userId}`, 10, 15 * 60000)) return res.status(429).json({ message: 'Muitas tentativas. Aguarde um pouco.' });
-    const password = req.body?.password;
-    if (typeof password !== 'string' || password.length > 200) return res.status(400).json({ message: 'Informe sua senha.' });
-    const user = await prisma.user.findUnique({ where: { id: req.userId }, select: { password: true, totpSecret: true, totpEnabled: true } });
-    if (!user.totpEnabled) return res.json({ enabled: false });
-    if (!await bcrypt.compare(password, user.password) || !totp.verify(user.totpSecret, String(req.body?.code || '')))
-      return res.status(403).json({ message: 'Senha ou código incorreto.' });
-    await prisma.user.update({ where: { id: req.userId }, data: { totpEnabled: false, totpSecret: null } });
-    res.json({ enabled: false });
-  } catch (error) { console.error('Erro ao desligar 2FA:', error); res.status(500).json({ message: 'Não foi possível desligar a verificação.' }); }
 });
 
 /* ---------- Ouvindo agora ---------- */

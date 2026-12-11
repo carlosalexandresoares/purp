@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Editar perfil | Purp</title>
-  <link rel="stylesheet" href="/style/editar-perfil.css?v=4">
+  <link rel="stylesheet" href="/style/editar-perfil.css?v=5">
   <script src="/script/editar-perfil.js?v=3" defer></script>
-  <script src="/script/account-security.js?v=1" defer></script>
+  <script src="/script/account-security.js?v=2" defer></script>
   <link rel="icon" type="image/png" href="/image/purp-mascot.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/image/app/apple-touch-icon.png">
@@ -94,23 +94,7 @@
     </section>
 
     <section class="edit-card account-card" aria-labelledby="security-title">
-      <div class="heading"><span class="eyebrow">SEGURANÇA</span><h2 id="security-title">Proteja sua conta</h2><p>Verificação em duas etapas, aparelhos conectados e cópia dos seus dados.</p></div>
-
-      <h3>Verificação em duas etapas</h3>
-      <p id="twofa-state" class="account-help">Carregando…</p>
-      <button type="button" id="twofa-start" class="hidden">Ligar verificação em duas etapas</button>
-      <div id="twofa-setup" class="account-box hidden">
-        <p>1. Abra um aplicativo autenticador (Google Authenticator, Microsoft Authenticator, Authy…).</p>
-        <p>2. No celular, toque em <a id="twofa-link" href="#">adicionar ao autenticador</a>. No computador, adicione manualmente esta chave:</p>
-        <code id="twofa-secret" class="account-secret"></code>
-        <p>3. Digite o código de 6 dígitos que o aplicativo mostrar:</p>
-        <form id="twofa-enable-form" class="account-row"><input id="twofa-enable-code" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code" aria-label="Código de 6 dígitos"><button type="submit">Confirmar e ligar</button></form>
-      </div>
-      <form id="twofa-disable-form" class="account-box hidden">
-        <p>Para desligar, confirme sua senha e um código do aplicativo.</p>
-        <div class="account-row"><input id="twofa-disable-password" type="password" autocomplete="current-password" placeholder="Senha" aria-label="Senha"><input id="twofa-disable-code" inputmode="numeric" maxlength="6" placeholder="Código" aria-label="Código de 6 dígitos"><button type="submit" class="account-danger">Desligar</button></div>
-      </form>
-      <p id="twofa-status" class="form-message" role="status"></p>
+      <div class="heading"><span class="eyebrow">SEGURANÇA</span><h2 id="security-title">Proteja sua conta</h2><p>Aparelhos conectados e cópia dos seus dados.</p></div>
 
       <h3>Dispositivos conectados</h3>
       <div id="session-list" class="session-list"></div>

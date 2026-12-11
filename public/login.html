@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Entrar | Purp</title>
   <link rel="stylesheet" href="style/auth.css?v=3">
-  <script src="script/login.js?v=3" defer></script>
+  <script src="script/login.js?v=4" defer></script>
   <link rel="icon" type="image/png" href="/image/purp-mascot.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/image/app/apple-touch-icon.png">
@@ -37,14 +37,6 @@
           <button type="submit" id="submit-button">Entrar</button>
           <p id="form-message" class="form-message" role="status" aria-live="polite"></p>
         </form>
-        <form id="two-factor-form" class="hidden" hidden>
-          <label for="two-factor-code">Código do aplicativo autenticador</label>
-          <input type="text" id="two-factor-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" autocomplete="one-time-code" required>
-          <button type="submit" id="two-factor-submit">Confirmar</button>
-          <button type="button" id="two-factor-cancel" class="auth-secondary">Voltar</button>
-          <p id="two-factor-message" class="form-message" role="status" aria-live="polite"></p>
-        </form>
-
         <p class="auth-link">Ainda não tem uma conta? <a href="/cadastro.html">Criar conta <span aria-hidden="true">↗</span></a></p>
         <p class="auth-link"><a href="/downloads.html">Baixar aplicativo</a> · <a href="/rules.html">Regras</a> · <a href="/privacy.html">Privacidade</a></p>
       </section>

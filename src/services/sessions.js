@@ -26,16 +26,6 @@ async function issueToken(userId, userAgent, db = prisma) {
   return { token, sessionId: session.id };
 }
 
-// Ticket de curta duração entre a senha e o código de 6 dígitos. Não serve como token de acesso.
-function twoFactorTicket(userId) {
-  return jwt.sign({ sub: userId, purpose: '2fa' }, process.env.JWT_SECRET, { expiresIn: '5m' });
-}
-function readTwoFactorTicket(ticket) {
-  const decoded = jwt.verify(String(ticket || ''), process.env.JWT_SECRET);
-  if (decoded.purpose !== '2fa' || typeof decoded.sub !== 'string') throw new SessionError('Ticket inválido.');
-  return decoded.sub;
-}
-
 async function loadSession(sid) {
   const cached = cache.get(sid);
   if (cached && cached.until > Date.now()) return cached.session;
@@ -103,4 +93,4 @@ async function revokeOthers(userId, currentSid, io) {
   disconnect(io, userId, currentSid);
 }
 
-module.exports = { SessionError, describeDevice, issueToken, twoFactorTicket, readTwoFactorTicket, verifyToken, list, revoke, revokeOthers };
+module.exports = { SessionError, describeDevice, issueToken, verifyToken, list, revoke, revokeOthers };

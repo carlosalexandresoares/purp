@@ -1,5 +1,13 @@
 # Aplicativos Purp
 
+## Beta 28: sem verificação em duas etapas (11/12/2026)
+
+A verificação em duas etapas (código de aplicativo autenticador) foi retirada: sai da área Segurança do perfil, da tela de login e do servidor (rotas `/api/auth/2fa/*` e `/api/auth/login/2fa`, serviço `totp.js`). Nenhuma conta chegou a ligar a verificação. As colunas `totpSecret` e `totpEnabled` continuam no banco, vazias e sem uso, para não exigir uma migração que apague colunas. Dispositivos conectados, "Ouvindo agora" e "Baixar meus dados" continuam.
+
+Android beta 28: 58769833 bytes, SHA-256 cf30484539529d8eb790827e12fd69454b1ec5ea7b919e5e6f41c51563f3991f, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.21: 106929141 bytes, SHA-256 11c221b416f3345701a1ae750a213794b14576b5554baf0b35b23187b43f7f15, sem assinatura de código. Testes automatizados: 62 aprovados, 13 integrações opcionais ignoradas; a integração ao vivo `bigUpdate.integration.test.js` passou contra um servidor local.
+
+Publicação: [beta 28](https://github.com/carlosalexandresoares/purp/releases/tag/v0.1.0-beta.28).
+
 ## Beta 27: a grande atualização (11/12/2026)
 
 **Conversas**: editar mensagens de texto por até 24 horas (aparece "editada") e encaminhar para até 5 salas ou conversas. Indicador "gravando áudio…" nas salas e nas mensagens privadas. Mensagens que falharam por falta de conexão são reenviadas sozinhas quando a conexão volta, e a mensagem de falha diz o motivo.
@@ -12,7 +20,7 @@
 
 **Loja e gamificação**: 5 temas do app, 5 cores de nome e 4 efeitos de entrada nas salas. Presentear itens a outra pessoa. Passe da temporada mensal com 6 níveis (100 a 2000 XP) e o título "Campeão da temporada" no último. 10 moedas a cada 7 dias seguidos de check-in. Conquistas secretas e até 3 conquistas em destaque no perfil.
 
-**Conta**: verificação em duas etapas por aplicativo autenticador (TOTP, código de 6 dígitos), lista de dispositivos conectados com opção de encerrar cada sessão ou todas as outras, sair encerra a sessão no servidor, "Ouvindo agora" no perfil e "Baixar meus dados" (JSON). Sugestões de pessoas para seguir no feed.
+**Conta**: (a verificação em duas etapas desta versão foi retirada na beta 28) lista de dispositivos conectados com opção de encerrar cada sessão ou todas as outras, sair encerra a sessão no servidor, "Ouvindo agora" no perfil e "Baixar meus dados" (JSON). Sugestões de pessoas para seguir no feed.
 
 **Windows**: status (online, ausente, ocupado, invisível) e "Não perturbe" pelo ícone da bandeja; com "Não perturbe" o app não mostra notificações. O atualizador passa a aceitar URLs do repositório `purp` e do `chat-amino-2`: desde a beta 18 o manifesto do Windows apontava para `purp` e as versões instaladas ignoravam o aviso. O manifesto volta a usar `chat-amino-2`, que o GitHub redireciona, então as versões antigas também recebem esta atualização.
 

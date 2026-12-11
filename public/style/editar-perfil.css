@@ -77,10 +77,6 @@ textarea { min-height: 116px; padding: 13px; resize: vertical; line-height: 1.5;
 .account-card button:disabled { opacity: .6; cursor: wait; }
 .account-card button.account-secondary { background: #2a3150; color: #e1def1; }
 .account-card button.account-danger { background: #5b2433; color: #ffd6d1; }
-.account-box { margin-top: 10px; padding: 14px; border: 1px solid #3e4560; border-radius: 12px; background: #11172a; color: #d8def0; font-size: 13px; }
-.account-box p { margin: 0 0 8px; }
-.account-box a { color: #d9c2ff; }
-.account-secret { display: block; margin: 4px 0 12px; padding: 10px; border-radius: 8px; background: #0b1020; color: #fff; font-size: 15px; letter-spacing: 2px; word-break: break-all; user-select: all; }
 .session-list { display: grid; gap: 8px; margin-bottom: 10px; }
 .session-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid #3e4560; border-radius: 10px; background: #11172a; }
 .session-item strong { display: block; color: #fff; font-size: 13px; }
