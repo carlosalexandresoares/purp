@@ -1,5 +1,13 @@
 # Aplicativos Purp
 
+## Beta 21: fundo de galáxia na tela inicial (11/12/2026)
+
+No tema escuro, a tela inicial ganha um céu estrelado discreto com uma nebulosa roxa suave atrás do conteúdo. Algumas estrelas piscam devagar; o efeito fica parado quando o sistema pede movimento reduzido. O tema claro não mudou. O efeito é só CSS (`public/style/purpverse.css`), sem imagens novas.
+
+Android beta 21: 58287909 bytes, SHA-256 4625375133d4a6a0841f6539b2fc329d34cdac986082c6957bac85390e6e7ce5, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.14: 106463899 bytes, SHA-256 f4a6535c5f6dace5712b3218d155708a2714197f66a9b242080f65f92a6562ed, sem assinatura de código. Testes automatizados: 59 aprovados, 12 integrações opcionais ignoradas. A compilação Android usa o JDK e o SDK de `.toolchains` (`JAVA_HOME` e `ANDROID_HOME`).
+
+Publicação: [beta 21](https://github.com/carlosalexandresoares/purp/releases/tag/v0.1.0-beta.21).
+
 ## Beta 20: foto do avatar dentro da moldura (10/12/2026)
 
 Na lista de conversas privadas, fotos de perfil em retrato não escapam mais do círculo do avatar: a imagem ocupa exatamente a moldura de 42 px e a bolinha de online continua visível.
