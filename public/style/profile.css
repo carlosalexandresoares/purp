@@ -24,7 +24,8 @@ button { cursor: pointer; }
 .profile-banner { position: relative; width: 100%; height: 245px; background: radial-gradient(circle at 70% 30%,#aa6be5,#513586 52%,#252448); background-position: center; background-size: cover; background-repeat: no-repeat; }
 .profile-banner::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg,transparent 53%,rgba(23,30,49,.44)); pointer-events: none; }
 .profile-content { padding: 0 42px 42px; text-align: center; }
-.profile-avatar { position: relative; z-index: 2; display: grid; place-items: center; width: 132px; height: 132px; margin: -66px auto 17px; overflow: hidden; border: 6px solid #171e31; border-radius: 50%; background: linear-gradient(140deg,#a582e8,#5841a9); color: #fff; font-size: 48px; font-weight: 900; box-shadow: 0 10px 30px rgba(0,0,0,.32); }
+.profile-avatar-wrap { position: relative; z-index: 2; width: 132px; height: 132px; margin: -66px auto 17px; }
+.profile-avatar { position: relative; z-index: 2; display: grid; place-items: center; width: 100%; height: 100%; margin: 0; overflow: hidden; border: 6px solid #171e31; border-radius: 50%; background: linear-gradient(140deg,#a582e8,#5841a9); color: #fff; font-size: 48px; font-weight: 900; box-shadow: 0 10px 30px rgba(0,0,0,.32); }
 .profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .profile-eyebrow, .profile-section-label { color: #bd9eff; font-size: 11px; font-weight: 900; letter-spacing: 1.8px; }
 .profile-content h1 { margin: 7px 0 14px; color: #fff; font-size: clamp(30px,5vw,42px); line-height: 1.1; letter-spacing: -1.1px; overflow-wrap: anywhere; }
@@ -40,6 +41,10 @@ button { cursor: pointer; }
 .profile-medals > a { color: #dabdff; text-decoration: none; font-size: 12px; font-weight: 800; }
 .profile-medals > a:hover { text-decoration: underline; }
 .profile-avatar.frame-amethyst { border-color: #c791ff; box-shadow: 0 0 0 3px #664393, 0 0 24px #c38bff91; }
+/* Molduras de imagem (public/image/frames): 1,5625× o avatar, centradas por cima dele. */
+.avatar-frame-wrap { position: relative; }
+.avatar-frame { position: absolute; z-index: 3; left: -28.125%; top: -28.125%; width: 156.25%; height: 156.25%; max-width: none; pointer-events: none; user-select: none; }
+.avatar-frame-wrap.has-frame > .profile-avatar { border-width: 0; box-shadow: none; }
 .profile-avatar.frame-ember { border-color: #ffb067; box-shadow: 0 0 0 3px #994c42, 0 0 24px #ff8a5e91; }
 .profile-card.theme-aurora .profile-banner { background-image: radial-gradient(circle at 20% 20%, #ce7fdc, #7447ab 45%, #243569); }
 .profile-card.theme-night .profile-banner { background-image: radial-gradient(circle at 75% 15%, #6984ca, #2f3267 45%, #101b37); }
@@ -126,7 +131,7 @@ button { cursor: pointer; }
   .profile-nav .profile-nav-icon { font-size: 21px; }
   .profile-banner { height: 205px; }
   .profile-content { padding: 0 16px 30px; }
-  .profile-avatar { width: 116px; height: 116px; margin-top: -58px; }
+  .profile-avatar-wrap { width: 116px; height: 116px; margin-top: -58px; }
   .profile-stats { gap: 6px; margin-top: 26px; }
   .profile-stats > :is(div,button) { padding: 15px 4px; }
   .profile-stats strong { font-size: 22px; }

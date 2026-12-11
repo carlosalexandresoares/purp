@@ -35,6 +35,19 @@ function card(title, icon, description, subtitle) {
   heading.append(copy); article.append(heading, element('p', description)); return article;
 }
 
+// Prévia da moldura num avatar de exemplo (o mascote do Purp).
+function framePreview(item) {
+  const box = element('div', '', 'game-frame-preview');
+  const wrap = element('div', '', 'avatar-frame-wrap');
+  const avatar = element('div', '', 'game-frame-avatar');
+  const sample = document.createElement('img'); sample.src = '/image/purp-mascot.png'; sample.alt = '';
+  avatar.append(sample); wrap.append(avatar); box.append(wrap);
+  window.PurpFrames?.apply(wrap, avatar, item.cssToken);
+  return box;
+}
+const frameKind = item => item.type === 'FRAME' && window.PurpFrames?.has(item.cssToken)
+  ? (window.PurpFrames.isAnimated(item.cssToken) ? ' · Animada' : ' · Estática') : '';
+
 function progress(article, current, target) {
   const bar = element('div', '', 'game-progress');
   const fill = document.createElement('span'); fill.style.width = `${Math.min(100, Math.round(current / target * 100))}%`;
@@ -78,7 +91,8 @@ function renderShop(items) {
   const list = $('shop-list'); list.replaceChildren();
   for (const item of items) {
     const article = card(item.title, item.type === 'FRAME' ? '◉' : item.type === 'TITLE' ? '✦' : '✧',
-      item.description, `${typeLabels[item.type]} · ${item.rarity}`);
+      item.description, `${typeLabels[item.type]} · ${item.rarity}${frameKind(item)}`);
+    if (item.type === 'FRAME') article.prepend(framePreview(item));
     const footer = element('div', '', 'game-card-footer'); footer.append(element('strong', `${item.price} moedas`));
     if (item.owned) footer.append(element('span', 'Adquirido', 'game-card-status'));
     else footer.append(action('Comprar', () => request(`/api/gamification/items/${item.id}/purchase`, { method: 'POST' })));
@@ -93,7 +107,8 @@ function renderInventory(inventory) {
     if (!entry.item) continue;
     const item = entry.item;
     const article = card(item.title, item.type === 'FRAME' ? '◉' : item.type === 'TITLE' ? '✦' : '✧',
-      item.description, typeLabels[item.type]);
+      item.description, `${typeLabels[item.type]}${frameKind(item)}`);
+    if (item.type === 'FRAME') article.prepend(framePreview(item));
     const footer = element('div', '', 'game-card-footer');
     footer.append(element('strong', entry.equipped ? 'Em uso' : 'No inventário'));
     footer.append(action(entry.equipped ? 'Remover' : 'Equipar', () => request(`/api/gamification/items/${item.id}/equip`,

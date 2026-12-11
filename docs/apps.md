@@ -1,5 +1,15 @@
 # Aplicativos Purp
 
+## Beta 23: 15 molduras de avatar na loja (11/12/2026)
+
+A loja ganha 15 molduras de avatar compradas com moedas, do simples ao lendário: 7 estáticas (Anel lilás e Flores de cerejeira por 10, Poeira estelar por 12, Caveirinhas fofas por 15, Capuz de gatinho por 18, Nuvens carmesim e Morcegos góticos por 20) e 8 animadas (Neon pulsante por 25, Órbita galáctica e Festa das caveirinhas por 30, Corvos da lua vermelha e Gatinho fantasma por 35, Chamas violetas por 40, Tempestade de pétalas por 45 e Portal de energia por 50). A loja e o inventário mostram uma prévia de cada moldura num avatar de exemplo e indicam se ela é estática ou animada; equipada, a moldura aparece em volta do avatar no perfil.
+
+Os desenhos são originais do Purp, em SVG (nítidos em qualquer tamanho; as animadas usam animação SVG em vez de GIF). Ficam em `public/image/frames` e são gerados por `node scripts/generate-avatar-frames.js`; a lista de molduras com imagem está em `public/script/avatar-frames.js`. A migração `20261211120000_avatar_frames` cadastra os itens e precisa ser aplicada (`npx prisma migrate deploy`) para eles aparecerem na loja.
+
+Android beta 23: 58318557 bytes, SHA-256 8f68ddd85134ea28fda5318b7062e0e37ed4e02255c8c2df6d798080bffefb81, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.16: 106487473 bytes, SHA-256 9fba2cef49226e9819788649a7ba1f3b22c7233bb67b01816a2a0e835a939365, sem assinatura de código. Testes automatizados: 59 aprovados, 12 integrações opcionais ignoradas.
+
+Publicação: [beta 23](https://github.com/carlosalexandresoares/purp/releases/tag/v0.1.0-beta.23).
+
 ## Beta 22: banner do perfil e notificações no esquema do Chat-Ruvolo (11/12/2026)
 
 O banner do perfil volta a cobrir a faixa inteira quando o perfil usa um tema (aurora ou noite): a regra do tema usava o atalho `background` e apagava o `background-size: cover`, o que fazia o GIF repetir no computador e aparecer ampliado no celular.

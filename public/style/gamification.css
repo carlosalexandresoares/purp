@@ -38,6 +38,14 @@ a { color: inherit; }
 .game-card h3 { margin: 1px 0 5px; font-size: 16px; overflow-wrap: anywhere; }
 .game-card small { color: #c2b5da; font-size: 11px; }
 .game-card p { margin: 11px 0; color: #c2cce0; font-size: 13px; line-height: 1.45; }
+.game-frame-preview { display: grid; place-items: center; height: 156px; margin-bottom: 12px; border-radius: 13px; background: radial-gradient(circle at 50% 45%, #33204f, #140d22 72%); overflow: hidden; }
+.game-frame-preview .avatar-frame-wrap { position: relative; width: 88px; height: 88px; }
+.game-frame-avatar { width: 100%; height: 100%; border: 3px solid #171e31; border-radius: 50%; overflow: hidden; background: linear-gradient(140deg, #e9a27a, #6a4ab0); }
+.game-frame-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.avatar-frame-wrap.has-frame > .game-frame-avatar { border-width: 0; }
+.game-frame-avatar.frame-amethyst { border-color: #c791ff; box-shadow: 0 0 0 3px #664393, 0 0 20px #c38bff91; }
+.game-frame-avatar.frame-ember { border-color: #ffb067; box-shadow: 0 0 0 3px #994c42, 0 0 20px #ff8a5e91; }
+.avatar-frame { position: absolute; left: -28.125%; top: -28.125%; width: 156.25%; height: 156.25%; max-width: none; pointer-events: none; user-select: none; }
 .game-progress { height: 7px; border-radius: 10px; background: #3a435d; overflow: hidden; }
 .game-progress span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #977ae3, #e3a5db); }
 .game-card-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 10px; }

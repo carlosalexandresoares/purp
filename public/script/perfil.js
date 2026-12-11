@@ -132,8 +132,7 @@ async function loadShowcase(userId) {
     const frame = data.equipped.find(item => item.type === 'FRAME');
     const theme = data.equipped.find(item => item.type === 'PROFILE_THEME');
     const title = data.equipped.find(item => item.type === 'TITLE');
-    $('profile-avatar').classList.remove('frame-amethyst', 'frame-ember');
-    if (frame && ['amethyst', 'ember'].includes(frame.cssToken)) $('profile-avatar').classList.add(`frame-${frame.cssToken}`);
+    window.PurpFrames?.apply($('profile-avatar-wrap'), $('profile-avatar'), frame?.cssToken || '');
     document.querySelector('.profile-card').classList.remove('theme-aurora', 'theme-night');
     if (theme && ['aurora', 'night'].includes(theme.cssToken)) document.querySelector('.profile-card').classList.add(`theme-${theme.cssToken}`);
     $('profile-special-title').textContent = title?.title || '';
