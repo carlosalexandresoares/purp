@@ -7,8 +7,14 @@
   <meta name="description" content="Escolha como usar o Purp no Android, Windows, iPhone ou navegador.">
   <meta name="theme-color" content="#0B0716">
   <link rel="icon" type="image/png" href="/image/purp-mascot.png">
-  <link rel="stylesheet" href="/style/downloads.css?v=1">
-  <script src="/script/downloads.js?v=1" defer></script>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/image/app/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Purp">
+  <link rel="stylesheet" href="/style/downloads.css?v=2">
+  <script src="/script/downloads.js?v=2" defer></script>
 </head>
 <body>
   <header class="download-header">
@@ -46,14 +52,19 @@
         <div class="platform-icon" aria-hidden="true">◧</div>
         <span class="platform-tag">CELULAR</span>
         <h2>iPhone</h2>
-        <p>O aplicativo para iOS está em preparação.</p>
-        <span class="download-button unavailable" aria-disabled="true">Em breve</span>
-        <small>Ainda sem versão para instalar</small>
+        <p>Instale o Purp pelo Safari, sem App Store e sem custo:</p>
+        <ol class="ios-steps">
+          <li>Abra o Purp no <strong>Safari</strong>.</li>
+          <li>Toque em <strong>Compartilhar</strong> (quadrado com seta para cima).</li>
+          <li>Escolha <strong>Adicionar à Tela de Início</strong>.</li>
+        </ol>
+        <a id="download-ios" class="download-button" href="/index.html">Abrir o Purp</a>
+        <small id="ios-hint">Avisos no iPhone exigem iOS 16.4 ou mais recente e o Purp aberto pela Tela de Início</small>
       </article>
     </section>
 
     <p class="download-note">Prefere não instalar? <a href="/index.html">Continue usando o Purp no navegador <span aria-hidden="true">↗</span></a></p>
-    <p class="download-caution">As versões Android e Windows são de teste. A transmissão de tela Android é experimental e ainda precisa de validação em aparelhos reais e redes diferentes. iPhone ainda não transmite a tela.</p>
+    <p class="download-caution">As versões Android e Windows são de teste. A transmissão de tela Android é experimental e ainda precisa de validação em aparelhos reais e redes diferentes. No iPhone, o Purp funciona pelo navegador e ainda não transmite a tela.</p>
   </main>
 </body>
 </html>

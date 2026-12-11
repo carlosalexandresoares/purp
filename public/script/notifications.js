@@ -160,7 +160,14 @@ async function updatePushControls() {
   const supported = isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   $('enable-push').classList.toggle('hidden', !supported || !pushConfig.available);
   $('disable-push').classList.add('hidden');
-  if (!supported) { $('push-status').textContent = 'Web Push não está disponível neste navegador ou contexto.'; return; }
+  if (!supported) {
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const installed = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+    $('push-status').innerHTML = ios && !installed
+      ? 'No iPhone, as notificações funcionam só com o Purp instalado: no Safari, toque em Compartilhar → <strong>Adicionar à Tela de Início</strong> e abra o Purp pelo ícone (iOS 16.4 ou mais recente). <a href="/downloads.html">Ver como instalar</a>'
+      : 'Web Push não está disponível neste navegador ou contexto.';
+    return;
+  }
   if (!pushConfig.available) { $('push-status').textContent = 'Web Push não está configurado neste servidor.'; return; }
   const current = await currentSubscription();
   $('enable-push').classList.toggle('hidden', Boolean(current));

@@ -29,3 +29,23 @@ fetch('/api/downloads', { cache: 'no-store' })
     setDownload('android', false);
     setDownload('windows', false);
   });
+
+// iPhone/iPad: o Purp é instalado pela opção "Adicionar à Tela de Início" (PWA).
+(function iosInstall() {
+  const link = document.getElementById('download-ios');
+  const hint = document.getElementById('ios-hint');
+  if (!link || !hint) return;
+  const ua = navigator.userAgent;
+  const isIos = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const installed = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+  if (installed) {
+    link.textContent = 'Purp já instalado';
+    hint.textContent = 'Você está usando o Purp instalado na Tela de Início.';
+  } else if (isIos && /CriOS|FxiOS|EdgiOS|OPiOS/.test(ua)) {
+    hint.textContent = 'Neste navegador a opção pode não aparecer: abra este endereço no Safari para instalar.';
+  } else if (isIos) {
+    link.textContent = 'Como instalar no iPhone';
+    link.href = '#';
+    link.addEventListener('click', event => { event.preventDefault(); link.textContent = 'Agora: Compartilhar → Adicionar à Tela de Início'; });
+  }
+})();

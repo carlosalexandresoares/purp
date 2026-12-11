@@ -1,5 +1,13 @@
 # Aplicativos Purp
 
+## Beta 26: Purp instalável no iPhone (11/12/2026)
+
+**iPhone sem App Store**: o Purp agora é um aplicativo web instalável (PWA). No Safari, Compartilhar → **Adicionar à Tela de Início** cria o ícone do Purp, que abre em tela cheia, sem a barra do navegador. Foram adicionados `public/manifest.webmanifest`, os ícones em `public/image/app` (gerados por `scripts/generate-pwa-icons.js` a partir do mascote) e as marcações para iOS e Android em todas as páginas. O cartão do iPhone em `/downloads.html` mostra os passos e detecta se o Purp já está instalado ou se a pessoa está em outro navegador do iPhone. Em Notificações, quem abre pelo Safari sem instalar vê como instalar, porque o iOS só entrega notificações push ao Purp aberto pela Tela de Início (iOS 16.4 ou mais recente). O login do Purp instalado é separado do login no Safari. No iPhone, o Purp ainda não transmite a tela.
+
+Android beta 26: 58735890 bytes, SHA-256 f5bca737c45b08ec6fdb20779dbfb8c18e2336a242b950c4dadfd3c4ba224559, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.19: 106901430 bytes, SHA-256 a048e199062747cfdd14b829fc33bcac3f1a841333fbd6cb9406e66f20b00164, sem assinatura de código. Testes automatizados: 59 aprovados, 12 integrações opcionais ignoradas.
+
+Publicação: [beta 26](https://github.com/carlosalexandresoares/purp/releases/tag/v0.1.0-beta.26).
+
 ## Beta 25: separador de dia nos chats, quem curtiu e selos de nível (11/12/2026)
 
 **Separador de dia**, como no Chat-Ruvolo: nas salas (públicas e privadas) e nas mensagens privadas, antes da primeira mensagem de cada dia aparece "Hoje", "Ontem", o dia da semana (até 6 dias atrás) ou a data completa. O módulo `public/script/day-separators.js` observa a lista de mensagens e ajusta os separadores sozinho ao carregar mensagens antigas, receber ou apagar mensagens; "Hoje" vira "Ontem" depois da meia-noite sem recarregar.

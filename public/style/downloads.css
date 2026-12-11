@@ -31,3 +31,6 @@ a.download-button:hover { background: #9252ee; transform: translateY(-2px); }
 @media (max-width: 780px) { .download-grid { grid-template-columns: 1fr; max-width: 500px; margin: auto; } .download-card { min-height: 0; } .download-card p { margin-bottom: 28px; } }
 @media (max-width: 520px) { .download-header { padding: 18px; } .download-header nav { gap: 12px; } .download-header nav a { font-size: 12px; } .download-header nav a:first-child { display: none; } main { padding: 45px 18px 60px; } .download-hero { margin-bottom: 32px; } .download-card { padding: 24px; } }
 @media (prefers-reduced-motion: reduce) { .download-button { transition: none; } }
+
+.ios-steps { margin: -12px 0 22px; padding-left: 20px; color: #c5b6d5; line-height: 1.6; }
+.ios-steps strong { color: #fff; }
