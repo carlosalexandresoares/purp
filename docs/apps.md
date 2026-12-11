@@ -1,5 +1,13 @@
 # Aplicativos Purp
 
+## Beta 24: ver no perfil antes de comprar (11/12/2026)
+
+Todo item da loja (molduras, títulos e temas) e do inventário tem o botão **Ver no perfil**. Ele abre o próprio perfil (`/perfil.html?preview=<id do item>`) com o item aplicado no lugar do equipado do mesmo tipo e uma barra com preço, saldo e os botões Comprar ou Equipar e Voltar à loja. A prévia só existe no navegador de quem está olhando; nada muda para os outros até a compra e o equipamento. Também corrige o tamanho e a posição das molduras de imagem no perfil e nos cartões da loja: uma regra do `purpverse.css` limitava a largura das imagens.
+
+Android beta 24: 58320333 bytes, SHA-256 1903962b22b2b4ee35f623e20ed1328e84ab87369175935e580037b5fd8b9b79, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.17: 106488753 bytes, SHA-256 eaf8d9fd9b3ba9a1760ca20fbc4614968ac0ae1d185424e0946025d8757bdd3b, sem assinatura de código. Testes automatizados: 59 aprovados, 12 integrações opcionais ignoradas.
+
+Publicação: [beta 24](https://github.com/carlosalexandresoares/purp/releases/tag/v0.1.0-beta.24).
+
 ## Beta 23: 15 molduras de avatar na loja (11/12/2026)
 
 A loja ganha 15 molduras de avatar compradas com moedas, do simples ao lendário: 7 estáticas (Anel lilás e Flores de cerejeira por 10, Poeira estelar por 12, Caveirinhas fofas por 15, Capuz de gatinho por 18, Nuvens carmesim e Morcegos góticos por 20) e 8 animadas (Neon pulsante por 25, Órbita galáctica e Festa das caveirinhas por 30, Corvos da lua vermelha e Gatinho fantasma por 35, Chamas violetas por 40, Tempestade de pétalas por 45 e Portal de energia por 50). A loja e o inventário mostram uma prévia de cada moldura num avatar de exemplo e indicam se ela é estática ou animada; equipada, a moldura aparece em volta do avatar no perfil.

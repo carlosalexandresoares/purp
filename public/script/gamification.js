@@ -48,6 +48,12 @@ function framePreview(item) {
 const frameKind = item => item.type === 'FRAME' && window.PurpFrames?.has(item.cssToken)
   ? (window.PurpFrames.isAnimated(item.cssToken) ? ' · Animada' : ' · Estática') : '';
 
+function previewLink(item) {
+  const link = element('a', 'Ver no perfil', 'game-preview-link');
+  link.href = `/perfil.html?preview=${encodeURIComponent(item.id)}`;
+  return link;
+}
+
 function progress(article, current, target) {
   const bar = element('div', '', 'game-progress');
   const fill = document.createElement('span'); fill.style.width = `${Math.min(100, Math.round(current / target * 100))}%`;
@@ -96,6 +102,7 @@ function renderShop(items) {
     const footer = element('div', '', 'game-card-footer'); footer.append(element('strong', `${item.price} moedas`));
     if (item.owned) footer.append(element('span', 'Adquirido', 'game-card-status'));
     else footer.append(action('Comprar', () => request(`/api/gamification/items/${item.id}/purchase`, { method: 'POST' })));
+    footer.append(previewLink(item));
     article.append(footer); list.append(article);
   }
 }
@@ -113,6 +120,7 @@ function renderInventory(inventory) {
     footer.append(element('strong', entry.equipped ? 'Em uso' : 'No inventário'));
     footer.append(action(entry.equipped ? 'Remover' : 'Equipar', () => request(`/api/gamification/items/${item.id}/equip`,
       { method: entry.equipped ? 'DELETE' : 'PUT' })));
+    if (!entry.equipped) footer.append(previewLink(item));
     article.append(footer); list.append(article);
   }
 }

@@ -45,13 +45,15 @@ a { color: inherit; }
 .avatar-frame-wrap.has-frame > .game-frame-avatar { border-width: 0; }
 .game-frame-avatar.frame-amethyst { border-color: #c791ff; box-shadow: 0 0 0 3px #664393, 0 0 20px #c38bff91; }
 .game-frame-avatar.frame-ember { border-color: #ffb067; box-shadow: 0 0 0 3px #994c42, 0 0 20px #ff8a5e91; }
-.avatar-frame { position: absolute; left: -28.125%; top: -28.125%; width: 156.25%; height: 156.25%; max-width: none; pointer-events: none; user-select: none; }
+.avatar-frame { position: absolute; left: -28.125%; top: -28.125%; width: 156.25%; height: 156.25%; max-width: none !important; pointer-events: none; user-select: none; }
 .game-progress { height: 7px; border-radius: 10px; background: #3a435d; overflow: hidden; }
 .game-progress span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #977ae3, #e3a5db); }
 .game-card-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 10px; }
 .game-card-footer strong { color: #ffe0a3; font-size: 13px; }
 .game-card-footer button, .game-more { padding: 8px 13px; border: 1px solid #ae8ce7; border-radius: 9px; background: #694c9a; color: #fff; font-size: 12px; font-weight: 800; }
 .game-card-footer button:not(:disabled):hover, .game-more:hover { background: #8061b1; }
+.game-preview-link { padding: 8px 13px; border: 1px solid #ae8ce7; border-radius: 9px; color: #eadcff; font-size: 12px; font-weight: 800; text-decoration: none; }
+.game-preview-link:hover { background: #3a2a5a; }
 .game-card-status { color: #9fddc6; font-weight: 800; font-size: 12px; }
 .game-history { display: grid; gap: 8px; }
 .game-transaction { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 15px; border: 1px solid #3b4663; border-radius: 12px; background: #1e273e; }

@@ -19,6 +19,9 @@ if (token && typeof io === 'function') {
 
 const $ = (id) => document.getElementById(id);
 const targetId = new URLSearchParams(window.location.search).get("id");
+// Prévia de um item da loja no próprio perfil (?preview=<id do item>). Só você vê; nada é salvo.
+const previewItemId = new URLSearchParams(window.location.search).get("preview");
+let previewItem = null;
 const followButton = $("follow-button");
 const postForm = $("new-post-form");
 const postList = $("profile-post-list");
@@ -129,9 +132,11 @@ async function loadShowcase(userId) {
       medals.append(badge);
     }
     if (!data.achievements.length) medals.textContent = 'Nenhuma medalha ainda';
-    const frame = data.equipped.find(item => item.type === 'FRAME');
-    const theme = data.equipped.find(item => item.type === 'PROFILE_THEME');
-    const title = data.equipped.find(item => item.type === 'TITLE');
+    let equipped = data.equipped;
+    if (previewItem && viewedUser.isSelf) equipped = equipped.filter(item => item.type !== previewItem.type).concat(previewItem);
+    const frame = equipped.find(item => item.type === 'FRAME');
+    const theme = equipped.find(item => item.type === 'PROFILE_THEME');
+    const title = equipped.find(item => item.type === 'TITLE');
     window.PurpFrames?.apply($('profile-avatar-wrap'), $('profile-avatar'), frame?.cssToken || '');
     document.querySelector('.profile-card').classList.remove('theme-aurora', 'theme-night');
     if (theme && ['aurora', 'night'].includes(theme.cssToken)) document.querySelector('.profile-card').classList.add(`theme-${theme.cssToken}`);
@@ -301,6 +306,56 @@ connectionsDialog.addEventListener("click", (event) => {
 connectionsDialog.addEventListener("close", () => { connectionsRequestId += 1; });
 loadMoreConnections.addEventListener("click", () => loadConnections());
 
+const previewTypes = { FRAME: 'Moldura', TITLE: 'Título', PROFILE_THEME: 'Tema' };
+async function loadPreviewItem() {
+  try {
+    const overview = await request('/api/gamification/overview');
+    previewItem = overview.catalog.find(item => item.id === previewItemId) || null;
+    if (!previewItem) return;
+    renderPreviewBar(overview.balance);
+  } catch (error) { console.error('Falha ao carregar a prévia:', error); }
+}
+function renderPreviewBar(balance) {
+  const bar = $('shop-preview-bar');
+  const item = previewItem;
+  bar.replaceChildren();
+  const text = document.createElement('div');
+  const label = document.createElement('strong');
+  label.textContent = `Prévia: ${item.title}`;
+  const detail = document.createElement('small');
+  detail.textContent = `${previewTypes[item.type] || 'Item'} · ${item.rarity} · ${item.price} moedas · Saldo: ${balance}`;
+  const note = document.createElement('small');
+  note.textContent = 'Só você está vendo esta prévia.';
+  text.append(label, detail, note);
+  const actions = document.createElement('div');
+  const button = (label, onClick, quiet = false) => {
+    const node = document.createElement(onClick ? 'button' : 'a');
+    node.textContent = label;
+    if (quiet) node.className = 'quiet';
+    if (onClick) { node.type = 'button'; node.addEventListener('click', () => onClick(node)); }
+    return node;
+  };
+  const run = async (node, path, method) => {
+    node.disabled = true;
+    try { await request(path, { method }); await loadPreviewItem(); }
+    catch (error) { node.disabled = false; $('shop-preview-status').textContent = error.message; }
+  };
+  if (item.equipped) actions.append(Object.assign(document.createElement('span'), { textContent: 'Em uso no seu perfil' }));
+  else if (item.owned) actions.append(button('Equipar', node => run(node, `/api/gamification/items/${item.id}/equip`, 'PUT')));
+  else {
+    const buy = button(`Comprar por ${item.price} moedas`, node => run(node, `/api/gamification/items/${item.id}/purchase`, 'POST'));
+    buy.disabled = balance < item.price;
+    if (buy.disabled) buy.title = 'Moedas insuficientes';
+    actions.append(buy);
+  }
+  const back = button('Voltar à loja', null, true); back.href = '/gamification.html#shop';
+  actions.append(back);
+  const status = document.createElement('p'); status.id = 'shop-preview-status'; status.setAttribute('role', 'status');
+  bar.append(text, actions, status);
+  bar.classList.remove('hidden');
+  document.body.classList.add('has-shop-preview');
+}
+
 async function loadProfile() {
   try {
     const me = await request("/api/auth/me");
@@ -310,6 +365,7 @@ async function loadProfile() {
     currentUserId = me.user.id;
     const profile = await request(`/api/users/${encodeURIComponent(id)}`);
     renderProfile(profile.user);
+    if (previewItemId && profile.user.isSelf && !previewItem) await loadPreviewItem();
     void loadShowcase(id);
     try {
       const posts = await request(`/api/users/${encodeURIComponent(id)}/posts`);
