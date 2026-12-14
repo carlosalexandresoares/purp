@@ -304,3 +304,12 @@ html[data-theme="light"] .pt-action-menu > button.pt-action-danger { color: #c02
 .st-plus, .st-new { padding: 0; font-size: 0; line-height: 0; color: transparent; }
 .st-plus::before, .st-plus::after, .st-new::before, .st-new::after { content: ""; position: absolute; top: 50%; left: 50%; width: 10px; height: 2px; border-radius: 1px; background: #fff; transform: translate(-50%, -50%); }
 .st-plus::after, .st-new::after { transform: translate(-50%, -50%) rotate(90deg); }
+@media (min-width: 901px) and (max-width: 1199px) {
+  .pv-sidebar a:not(.pv-sidebar-brand), .pv-sidebar .pv-theme-toggle { width: 62px; padding-inline: 1px; }
+  .pv-sidebar small { max-width: 100%; font-size: 9px; letter-spacing: -.02em; }
+}
+@media (max-height: 760px) and (min-width: 901px) and (max-width: 1199px) {
+  .pv-sidebar { gap: 4px; padding-top: 12px; }
+  .pv-sidebar-brand { margin-bottom: 4px; }
+  .pv-sidebar a:not(.pv-sidebar-brand), .pv-sidebar .pv-theme-toggle { min-height: 50px; padding-block: 4px; }
+}

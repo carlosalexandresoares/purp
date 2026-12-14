@@ -1,5 +1,14 @@
 # Aplicativos Purp
 
+## Beta 35: Recompensas na barra lateral (14/12/2026)
+
+- O link "Conquistas, missões e loja" saiu de baixo das medalhas no perfil. A página de recompensas agora tem o próprio item "Recompensas" (ícone de troféu) na barra lateral, que fica marcado quando ela está aberta. O botão "Conquistas e loja" no fim do perfil continua, para quem usa o celular, que não tem barra lateral.
+- Barra lateral estreita (telas entre 901 e 1199 px): rótulos um pouco menores, para "Recompensas" e "Notificações" caberem, e espaçamento menor em telas baixas, para o botão de tema não ficar escondido.
+
+Android beta 35: 59189162 bytes, SHA-256 9f9a8d0a029bd21ac6cc75cf6b6fdedbbf7d611ae7435dce1d6573c7e76f6694, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.28: 107331914 bytes, SHA-256 92d9948d6f7bb29be941441e4c9c027f0bb7d21af5010f924ac001e7a8017d88, sem assinatura de código.
+
+**Testes:** automatizados com 65 aprovados e 13 integrações opcionais ignoradas; capturas do perfil e das recompensas em 1280×860 e 1000×700, sem erros de JavaScript.
+
 ## Beta 34: "+" do story centralizado (14/12/2026)
 
 - O "+" do "Seu story" (e o do botão de adicionar outro story) era um caractere de texto, e cada fonte o desenhava numa altura diferente, então ficava fora do centro do círculo. Agora é desenhado com duas barras em CSS e fica centralizado em qualquer aparelho.

@@ -55,7 +55,7 @@
 
   // Estilos dos recursos novos (stories, temas, reações...) em todas as páginas.
   if (!document.querySelector('link[data-purp-extras]')) {
-    const extras = document.createElement('link'); extras.rel = 'stylesheet'; extras.href = '/style/purp-extras.css?v=6';
+    const extras = document.createElement('link'); extras.rel = 'stylesheet'; extras.href = '/style/purp-extras.css?v=7';
     extras.dataset.purpExtras = '1'; document.head.append(extras);
   }
 
@@ -301,6 +301,7 @@
     feed: '<path d="M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z"/><path d="M19 17l.7 2.3L22 20l-2.3.7L19 23l-.7-2.3L16 20l2.3-.7z"/>',
     projections: '<rect x="2" y="4" width="20" height="14" rx="2"/><path d="m10 8 5 3-5 3z"/><path d="M8 21h8"/>',
     events: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+    rewards: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.7V17c0 .6-.5 1-1 1.2C7.8 18.8 7 20.2 7 22"/><path d="M14 14.7V17c0 .6.5 1 1 1.2 1.2.6 2 2 2 3.8"/><path d="M18 2H6v7a6 6 0 0 0 12 0z"/>',
     notifications: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
     profile: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   };
@@ -312,12 +313,14 @@
     { href: '/feed.html', label: 'Feed', key: 'feed' },
     { href: '/index.html?sala=geral#projections', label: 'Projeções', key: 'projections', mobile: true },
     { href: '/events.html', label: 'Eventos', key: 'events' },
+    { href: '/gamification.html', label: 'Recompensas', key: 'rewards' },
     { href: '/notifications.html', label: 'Notificações', key: 'notifications', badge: true },
     { href: '/perfil.html', label: 'Perfil', key: 'profile', mobile: true },
   ];
   const activeKey = () => {
     const path = location.pathname;
-    if (path.endsWith('perfil.html') || path.endsWith('editar-perfil.html') || path.endsWith('gamification.html')) return 'profile';
+    if (path.endsWith('perfil.html') || path.endsWith('editar-perfil.html')) return 'profile';
+    if (path.endsWith('gamification.html')) return 'rewards';
     if (path.endsWith('direct.html')) return 'messages';
     if (path.endsWith('feed.html')) return 'feed';
     if (path.endsWith('events.html')) return 'events';
