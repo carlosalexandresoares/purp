@@ -20,7 +20,8 @@ function action(label, callback) {
   const button = element('button', label); button.type = 'button';
   button.addEventListener('click', async () => {
     button.disabled = true;
-    try { await callback(); await loadOverview(); }
+    // A atualização da página limpa o aviso; um aviso deixado pela ação (como "Presente enviado") volta depois dela.
+    try { $('game-status').textContent = ''; await callback(); const note = $('game-status').textContent; await loadOverview(); if (note) $('game-status').textContent = note; }
     catch (error) { $('game-status').textContent = error.message; button.disabled = false; }
   });
   return button;
@@ -127,27 +128,80 @@ function rememberAppTheme(inventory) {
   window.PurpAppTheme?.set(theme);
 }
 
-// Pergunta um texto num diálogo próprio (o prompt() do navegador não existe no app do Windows).
-function askText(title, label) {
+// Escolhe quem recebe o presente: a lista começa com quem a pessoa segue, e a busca encontra qualquer nome.
+// Também dá para digitar o nome de usuário direto. É um diálogo próprio porque o prompt() não existe no app do Windows.
+function pickRecipient(item) {
   return new Promise(resolve => {
-    const dialog = element('dialog', '', 'game-ask');
+    const dialog = element('dialog', '', 'game-ask game-gift');
     const form = document.createElement('form'); form.method = 'dialog';
     const input = document.createElement('input'); input.maxLength = 30; input.required = true; input.autocomplete = 'off';
-    const caption = element('label', label); caption.append(input);
+    input.type = 'search'; input.placeholder = 'Buscar ou digitar o nome de usuário'; input.setAttribute('aria-label', 'Nome de usuário de quem vai receber');
+    const heading = element('p', 'Pessoas que você segue', 'game-gift-heading');
+    const list = element('div', '', 'game-gift-list'); list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', 'Pessoas');
     const cancel = element('button', 'Cancelar', 'game-ask-cancel'); cancel.type = 'button';
-    const confirmButton = element('button', 'Presentear'); confirmButton.type = 'submit';
+    const confirmButton = element('button', 'Presentear'); confirmButton.type = 'submit'; confirmButton.disabled = true;
     const buttons = element('div', '', 'game-ask-actions'); buttons.append(cancel, confirmButton);
-    form.append(element('h2', title), caption, buttons); dialog.append(form); document.body.append(dialog);
-    let answer = null;
+    form.append(element('h2', `Presentear "${item.title}"`), element('p', `${item.price} moedas saem do seu saldo.`, 'game-gift-price'),
+      input, heading, list, buttons);
+    dialog.append(form); document.body.append(dialog);
+    let answer = null, timer = 0, ticket = 0;
+    let chosen = '';
+    // O nome só aparece no botão quando a pessoa foi escolhida na lista; um nome digitado à mão também pode ser enviado.
+    const syncButton = () => {
+      const typed = input.value.trim().replace(/^@/, '');
+      if (chosen && typed.toLowerCase() !== chosen.toLowerCase()) chosen = '';
+      confirmButton.disabled = !typed; confirmButton.textContent = chosen ? `Presentear ${chosen}` : 'Presentear';
+    };
+    const select = (user, row) => {
+      list.querySelectorAll('[aria-selected="true"]').forEach(node => node.setAttribute('aria-selected', 'false'));
+      row.setAttribute('aria-selected', 'true'); input.value = user.username; chosen = user.username; syncButton();
+    };
+    const render = (users, query) => {
+      heading.textContent = query ? 'Resultados' : 'Pessoas que você segue';
+      list.replaceChildren();
+      if (!users.length) {
+        list.append(element('p', query ? 'Ninguém encontrado com esse nome. Confira se está escrito certo.'
+          : 'Você ainda não segue ninguém. Digite o nome de usuário de quem vai receber.', 'game-gift-empty'));
+        return;
+      }
+      for (const user of users) {
+        const row = element('button', '', 'game-gift-person'); row.type = 'button'; row.setAttribute('role', 'option');
+        row.setAttribute('aria-selected', String(chosen.toLowerCase() === user.username.toLowerCase()));
+        const face = element('span', '', 'game-gift-avatar');
+        if (user.avatar) { const img = document.createElement('img'); img.src = user.avatar; img.alt = ''; img.loading = 'lazy'; face.append(img); }
+        else face.textContent = (user.username[0] || '?').toUpperCase();
+        const text = element('span', '', 'game-gift-text'); text.append(element('strong', user.username));
+        const note = user.hasItem ? 'Já tem este item' : (query && user.following ? 'Você segue' : '');
+        if (note) text.append(element('small', note));
+        row.append(face, text);
+        if (user.hasItem) { row.disabled = true; row.title = `${user.username} já tem este item`; }
+        else {
+          row.addEventListener('click', () => select(user, row));
+          row.addEventListener('dblclick', () => { select(user, row); form.requestSubmit(); });
+        }
+        list.append(row);
+      }
+    };
+    const load = async () => {
+      const query = input.value.trim().replace(/^@/, ''); const mine = ++ticket;
+      if (query.length === 1) return;
+      list.setAttribute('aria-busy', 'true');
+      try {
+        const data = await request(`/api/gamification/gift-recipients?item=${encodeURIComponent(item.id)}${query ? `&q=${encodeURIComponent(query)}` : ''}`);
+        if (mine === ticket) render(data.users || [], query);
+      } catch (error) { if (mine === ticket) { list.replaceChildren(element('p', error.message, 'game-gift-empty')); } }
+      finally { if (mine === ticket) list.removeAttribute('aria-busy'); }
+    };
+    input.addEventListener('input', () => { syncButton(); clearTimeout(timer); timer = setTimeout(load, 250); });
     form.addEventListener('submit', () => { answer = input.value.trim() || null; });
     cancel.addEventListener('click', () => dialog.close());
-    dialog.addEventListener('close', () => { dialog.remove(); resolve(answer); });
-    dialog.showModal(); input.focus();
+    dialog.addEventListener('close', () => { clearTimeout(timer); dialog.remove(); resolve(answer); });
+    dialog.showModal(); input.focus(); load();
   });
 }
 
 async function giftItem(item) {
-  const username = await askText(`Presentear "${item.title}" · ${item.price} moedas`, 'Nome de usuário de quem vai receber');
+  const username = await pickRecipient(item);
   if (!username) return;
   const result = await request(`/api/gamification/items/${item.id}/gift`, { method: 'POST', body: JSON.stringify({ username: username.trim() }) });
   $('game-status').textContent = `Presente enviado para ${result.recipient}! 🎁`;

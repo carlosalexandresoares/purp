@@ -272,6 +272,34 @@ async function equip(userId, itemId, equipped) {
   }, { maxWait: 10000, timeout: 30000 });
 }
 
+// Pessoas para a lista do presente: sem busca, quem a pessoa segue; com busca, qualquer nome que combine,
+// com quem ela segue primeiro. Bloqueios nos dois sentidos ficam fora, e quem já tem o item vem marcado.
+async function giftRecipients(userId, itemId, query) {
+  const search = typeof query === 'string' ? query.trim().replace(/^@/, '').slice(0, 30) : '';
+  const [following, blocks] = await Promise.all([
+    prisma.follow.findMany({ where: { followerId: userId }, select: { followedId: true } }),
+    prisma.userBlock.findMany({ where: { OR: [{ blockerId: userId }, { blockedId: userId }] }, select: { blockerId: true, blockedId: true } }),
+  ]);
+  const followed = new Set(following.map(row => row.followedId));
+  const hidden = [userId, ...blocks.flatMap(row => [row.blockerId, row.blockedId]).filter(id => id !== userId)];
+  const select = { id: true, username: true, avatar: true };
+  let users;
+  if (search) {
+    const where = { username: { contains: search, mode: 'insensitive' }, id: { notIn: hidden } };
+    const [mine, others] = await Promise.all([
+      prisma.user.findMany({ where: { ...where, id: { in: [...followed], notIn: hidden } }, select, orderBy: { username: 'asc' }, take: 20 }),
+      prisma.user.findMany({ where: { ...where, id: { notIn: [...hidden, ...followed] } }, select, orderBy: { username: 'asc' }, take: 20 }),
+    ]);
+    users = [...mine, ...others].slice(0, 20);
+  } else {
+    users = (await prisma.follow.findMany({ where: { followerId: userId, followedId: { notIn: hidden } },
+      orderBy: { createdAt: 'desc' }, take: 50, select: { followed: { select } } })).map(row => row.followed);
+  }
+  const owners = itemId && users.length ? new Set((await prisma.userInventory.findMany({
+    where: { itemId: String(itemId), userId: { in: users.map(user => user.id) } }, select: { userId: true } })).map(row => row.userId)) : new Set();
+  return { users: users.map(user => ({ ...user, following: followed.has(user.id), hasItem: owners.has(user.id) })) };
+}
+
 // Presenteia outra pessoa com um item da loja, pago com as moedas de quem presenteia.
 async function gift(userId, itemId, recipientName, io) {
   const name = typeof recipientName === 'string' ? recipientName.trim().replace(/^@/, '') : '';
@@ -374,4 +402,4 @@ async function showcase(userId) {
 }
 
 module.exports = { DAILY_COIN_CAP, WEEKLY_COIN_CAP, SEASON_TIERS, period, metrics, missionProgress, syncAchievements,
-  overview, claimMission, claimAchievement, purchase, equip, showcase, gift, season, seasonWindow, claimSeason, streakBonus, feature };
+  overview, claimMission, claimAchievement, purchase, equip, showcase, gift, giftRecipients, season, seasonWindow, claimSeason, streakBonus, feature };

@@ -238,6 +238,28 @@ body.st-open { overflow: hidden; }
 .game-ask-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .game-ask-actions button { padding: 9px 16px; border: 0; border-radius: 10px; background: var(--pv-vibrant); color: #fff; font-weight: 800; cursor: pointer; }
 .game-ask-actions .game-ask-cancel { background: var(--pv-surface-2); color: var(--pv-text); }
+/* Escolha de quem recebe o presente */
+.game-gift[open] { flex-direction: column; }
+.game-gift[open] { display: flex; }
+.game-gift form { display: flex; flex-direction: column; min-height: 0; }
+.game-gift h2 { margin-bottom: 2px; }
+.game-gift-price { margin: 0 0 12px; color: var(--pv-muted); font-size: 13px; }
+.game-gift input[type=search] { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--pv-border); border-radius: 10px; background: var(--pv-surface-2); color: var(--pv-text); font: inherit; }
+.game-gift-heading { margin: 14px 0 6px; color: var(--pv-muted); font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.game-gift-list { display: grid; gap: 2px; min-height: 120px; max-height: min(320px, 42dvh); overflow-y: auto; margin: 0 -6px; padding: 0 6px; overscroll-behavior: contain; }
+.game-gift-list[aria-busy=true] { opacity: .6; }
+.game-gift-person { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border: 1px solid transparent; border-radius: 12px; background: transparent; color: var(--pv-text); font: inherit; text-align: left; cursor: pointer; }
+.game-gift-person:hover:not(:disabled), .game-gift-person:focus-visible { background: var(--pv-surface-2); }
+.game-gift-person[aria-selected=true] { border-color: var(--pv-vibrant); background: color-mix(in srgb, var(--pv-vibrant) 14%, transparent); }
+.game-gift-person:disabled { opacity: .5; cursor: not-allowed; }
+.game-gift-avatar { display: grid; place-items: center; flex: none; width: 36px; height: 36px; overflow: hidden; border-radius: 50%; background: var(--pv-surface-2); color: var(--pv-text); font-weight: 800; }
+.game-gift-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.game-gift-text { display: grid; min-width: 0; }
+.game-gift-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.game-gift-text small { color: var(--pv-muted); font-size: 12px; }
+.game-gift-empty { margin: 12px 4px; color: var(--pv-muted); font-size: 13px; line-height: 1.4; }
+.game-gift .game-ask-actions button:disabled { opacity: .5; cursor: not-allowed; }
+.game-gift .game-ask-actions button[type=submit] { max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Moldura de avatar nas mensagens das salas e na lista de conversas privadas. */
 .pt-frame-wrap { position: relative; display: inline-grid; flex-shrink: 0; align-self: flex-start; }

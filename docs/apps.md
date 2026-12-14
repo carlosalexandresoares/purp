@@ -1,5 +1,19 @@
 # Aplicativos Purp
 
+## Beta 39: lista de pessoas ao presentear (14/12/2026)
+
+- **Escolher quem recebe o presente:** o botão "Presentear" da loja agora abre uma lista com as pessoas que você segue. É só tocar em alguém e confirmar. O campo de cima busca qualquer pessoa do Purp pelo nome (quem você segue aparece primeiro, marcado com "Você segue"), e ainda dá para digitar o nome de usuário completo à mão.
+- Quem já tem o item aparece apagado, com "Já tem este item", e não pode ser escolhido. Pessoas bloqueadas (nos dois sentidos) não aparecem.
+- O botão mostra o nome de quem foi escolhido ("Presentear fulano") antes de gastar as moedas.
+- O aviso "Presente enviado para…" agora continua na tela. Antes, ele sumia logo, porque a página se atualizava em seguida.
+- Novo endereço no servidor: `GET /api/gamification/gift-recipients` (com `q` para buscar e `item` para marcar quem já tem o item).
+
+Android beta 39: 59278341 bytes, SHA-256 584925bdf35b3c9fde152e427a81b8acdf175902ebad5f61e12fe4b353753abf, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.32: 107415658 bytes, SHA-256 a1812e125187882a539e3fb5caef31d0572370eced7b2b4bf0a3476955f40a57, sem assinatura de código.
+
+**Testes**
+- Automatizados: 66 aprovados.
+- No navegador (computador e celular), com contas temporárias apagadas no fim: a lista mostrou só quem a conta segue, com quem já tinha o item bloqueado; a busca trouxe também quem ela não segue; um nome inexistente mostrou o aviso de "ninguém encontrado"; o presente escolhido na lista chegou ao inventário de quem recebeu e o aviso de envio ficou na tela. Sem erros de JavaScript.
+
 ## Beta 38: tema Meia-noite preta (14/12/2026)
 
 - **Novo tema na loja: Meia-noite preta** (épico, 45 moedas). Fundo preto absoluto, bom para telas AMOLED, com botões e destaques em cinza-prateado e o mascote em versão prateada. Ele vale para o site e para os apps inteiros, como os outros temas, e também funciona no modo claro (com detalhes em grafite).

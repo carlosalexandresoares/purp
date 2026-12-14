@@ -48,6 +48,10 @@ router.post('/items/:id/gift', async (req, res) => {
   try { res.json(await gamification.gift(req.userId, req.params.id, req.body?.username, req.app.get('io'))); }
   catch (error) { fail(res, error); }
 });
+router.get('/gift-recipients', async (req, res) => {
+  try { res.json(await gamification.giftRecipients(req.userId, req.query.item, req.query.q)); }
+  catch (error) { fail(res, error); }
+});
 router.get('/season', async (req, res) => {
   try { res.json(await gamification.season(req.userId)); }
   catch (error) { fail(res, error); }
