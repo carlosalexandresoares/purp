@@ -1,5 +1,13 @@
 # Aplicativos Purp
 
+## Beta 34: "+" do story centralizado (14/12/2026)
+
+- O "+" do "Seu story" (e o do botão de adicionar outro story) era um caractere de texto, e cada fonte o desenhava numa altura diferente, então ficava fora do centro do círculo. Agora é desenhado com duas barras em CSS e fica centralizado em qualquer aparelho.
+
+Android beta 34: 59188930 bytes, SHA-256 7e68f3a0a656dd37ec878f12b814df38c2008915e0e4b4ff30036694a909cc46, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.27: 107331518 bytes, SHA-256 48201b4a2607d39558f20a2a2eb34afa9e38dfbabfdb43590f516947847057f0, sem assinatura de código.
+
+**Testes:** automatizados com 65 aprovados e 13 integrações opcionais ignoradas; captura da fileira de stories conferida.
+
 ## Beta 33: chat mais limpo, menu de mensagem novo e barra lateral (14/12/2026)
 
 **Menu da mensagem (sala e privado)**
