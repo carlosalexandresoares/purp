@@ -1,5 +1,19 @@
 # Aplicativos Purp
 
+## Beta 36: navegação nova no celular (14/12/2026)
+
+Só a versão de celular (telas de até 620 px) mudou. O computador continua igual.
+
+- **Uma barra de baixo para todas as telas:** Chats, Mensagens, Feed, Notificações (com o número de não lidas) e Mais. Ela substitui as barras diferentes que cada página tinha (que não tinham Feed nem Notificações). A tela atual fica marcada com um destaque atrás do ícone.
+- **Barra que se esconde:** ao rolar para baixo ela some e libera a tela, e ao rolar para cima ou voltar ao topo ela reaparece. Dentro de uma conversa (sala ou privado) e com o teclado aberto, ela não aparece, para dar espaço às mensagens.
+- **Painel "Mais":** abre de baixo, com o seu perfil no topo, atalhos para Projeções, Eventos, Recompensas, Editar perfil, Baixar app (só no navegador) e Administração (só para administradores), o botão de modo claro/escuro, Regras e Privacidade. Fecha tocando fora, arrastando para baixo ou com Esc.
+- **Topo das páginas mais limpo:** o sino e o botão de tema saíram do topo das páginas no celular, porque agora estão na barra e no "Mais".
+- **Sala:** botão de voltar (‹) no topo. "Projeção: assistir junto" entrou no menu ⋮, que no celular perdeu os links que já estão na barra.
+
+Android beta 36: 59193430 bytes, SHA-256 ed4d3bf2385ee5546136aac026635f58c0517a3fcc4ae0a2b3d111ea9fecec0c, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.29: 107334907 bytes, SHA-256 71c6235445ba2d8a7a3e2c310f137432931ea86d65952989ac5279011b2a2413, sem assinatura de código.
+
+**Testes:** automatizados com 65 aprovados e 13 integrações opcionais ignoradas. No navegador em 412 px, com conta temporária, a barra some ao rolar para baixo e volta ao rolar para cima, e o painel "Mais" abre, mostra o perfil e fecha com Esc, nos modos escuro e claro. Reações e respostas continuam funcionando na sala e no privado. Sem erros de JavaScript em 7 páginas. O computador (1280 px) foi conferido sem mudanças.
+
 ## Beta 35: Recompensas na barra lateral (14/12/2026)
 
 - O link "Conquistas, missões e loja" saiu de baixo das medalhas no perfil. A página de recompensas agora tem o próprio item "Recompensas" (ícone de troféu) na barra lateral, que fica marcado quando ela está aberta. O botão "Conquistas e loja" no fim do perfil continua, para quem usa o celular, que não tem barra lateral.

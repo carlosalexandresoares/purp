@@ -55,7 +55,7 @@
 
   // Estilos dos recursos novos (stories, temas, reações...) em todas as páginas.
   if (!document.querySelector('link[data-purp-extras]')) {
-    const extras = document.createElement('link'); extras.rel = 'stylesheet'; extras.href = '/style/purp-extras.css?v=7';
+    const extras = document.createElement('link'); extras.rel = 'stylesheet'; extras.href = '/style/purp-extras.css?v=8';
     extras.dataset.purpExtras = '1'; document.head.append(extras);
   }
 
@@ -284,6 +284,8 @@
       .then(data => {
         if (!data?.user) return;
         window.PurpAppTheme.set(data.user.appTheme || '');
+        window.__purpMe = data.user;
+        document.dispatchEvent(new CustomEvent('purp:me', { detail: data.user }));
         if (data.user.presenceStatus) window.purpDesktop?.reportPresence?.(data.user.presenceStatus);
       }).catch(() => {});
     // Atalhos da bandeja do app do Windows.
@@ -304,6 +306,11 @@
     rewards: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.7V17c0 .6-.5 1-1 1.2C7.8 18.8 7 20.2 7 22"/><path d="M14 14.7V17c0 .6.5 1 1 1.2 1.2.6 2 2 2 3.8"/><path d="M18 2H6v7a6 6 0 0 0 12 0z"/>',
     notifications: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
     profile: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    more: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+    download: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
+    admin: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+    chevron: '<path d="m9 18 6-6-6-6"/>',
   };
   const svgIcon = key => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[key]}</svg>`;
   // "mobile" marca o que aparece na barra de baixo do celular (cabem quatro).
@@ -402,15 +409,7 @@
     sidebar.append(themeButton(true));
     document.body.prepend(sidebar);
 
-    const existingNav = document.querySelector('.mobile-bottom-nav, .dm-bottom-nav, .notification-bottom-nav');
-    if (!existingNav) {
-      const mobile = document.createElement('nav');
-      mobile.className = 'pv-mobile-nav';
-      mobile.setAttribute('aria-label', 'Navegação principal');
-      destinations.filter(destination => destination.mobile).forEach(destination => mobile.append(link(destination, true)));
-      document.body.append(mobile);
-      document.body.classList.add('pv-extra-nav');
-    }
+    buildMobileNav();
     if (window.visualViewport) {
       const syncKeyboard = () => document.body.classList.toggle('mobile-keyboard-open',
         window.innerHeight - window.visualViewport.height > 140);
@@ -441,6 +440,131 @@
       });
     });
   }
+  /* ---------- Celular: barra de baixo que se esconde ao rolar e painel "Mais" ---------- */
+  // As barras antigas de cada página ficam escondidas no celular pelo CSS; esta é a única.
+  const destination = key => destinations.find(item => item.key === key);
+  const MORE_KEYS = ['projections', 'events', 'rewards', 'profile'];
+  let sheet = null;
+  function buildMobileNav() {
+    const nav = document.createElement('nav');
+    nav.className = 'pv-mnav';
+    nav.setAttribute('aria-label', 'Navegação principal');
+    ['chats', 'messages', 'feed', 'notifications'].forEach(key => nav.append(link(destination(key), true)));
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'pv-mnav-more';
+    more.setAttribute('aria-haspopup', 'dialog');
+    more.setAttribute('aria-expanded', 'false');
+    more.innerHTML = `<span class="pv-nav-icon" aria-hidden="true">${svgIcon('more')}</span><small>Mais</small>`;
+    if (MORE_KEYS.includes(activeKey())) more.setAttribute('aria-current', 'page');
+    more.addEventListener('click', () => openSheet(more));
+    nav.append(more);
+    document.body.append(nav);
+    document.body.classList.add('pv-has-mnav');
+    // Some ao rolar para baixo e volta ao rolar para cima (ou perto do topo).
+    const last = new WeakMap();
+    document.addEventListener('scroll', event => {
+      const target = event.target === document ? document.scrollingElement : event.target;
+      if (!(target instanceof Element) || target.scrollHeight - target.clientHeight < 160) return;
+      const y = target.scrollTop;
+      const previous = last.has(target) ? last.get(target) : y;
+      last.set(target, y);
+      const delta = y - previous;
+      if (Math.abs(delta) < 6) return;
+      nav.classList.toggle('pv-mnav-hidden', y > 40 && delta > 0);
+    }, { capture: true, passive: true });
+  }
+
+  function tile(href, key, label) {
+    const anchor = document.createElement('a');
+    anchor.href = href;
+    anchor.className = 'pv-msheet-tile';
+    if (key === activeKey()) anchor.setAttribute('aria-current', 'page');
+    anchor.innerHTML = `<span aria-hidden="true">${svgIcon(key)}</span>`;
+    const text = document.createElement('small');
+    text.textContent = label;
+    anchor.append(text);
+    return anchor;
+  }
+  function fillAccount(row, user) {
+    if (!user) return;
+    const face = row.querySelector('.pv-msheet-avatar');
+    face.replaceChildren();
+    if (user.avatar) { const image = document.createElement('img'); image.src = user.avatar; image.alt = ''; face.append(image); }
+    else face.textContent = (user.username || '?').slice(0, 1).toUpperCase();
+    row.querySelector('strong').textContent = user.username || 'Meu perfil';
+    row.href = `/perfil.html?id=${encodeURIComponent(user.id)}`;
+    sheet?.querySelector('.pv-msheet-admin')?.toggleAttribute('hidden', !user.isSiteAdmin);
+  }
+  function closeSheet() {
+    if (!sheet?.classList.contains('open')) return;
+    sheet.classList.remove('open');
+    sheet.previousElementSibling.classList.remove('open');
+    const trigger = document.querySelector('.pv-mnav-more');
+    trigger?.setAttribute('aria-expanded', 'false');
+    trigger?.focus();
+  }
+  function openSheet(trigger) {
+    if (!sheet) {
+      const backdrop = document.createElement('div');
+      backdrop.className = 'pv-msheet-backdrop';
+      backdrop.addEventListener('click', closeSheet);
+      sheet = document.createElement('div');
+      sheet.className = 'pv-msheet';
+      sheet.setAttribute('role', 'dialog');
+      sheet.setAttribute('aria-modal', 'true');
+      sheet.setAttribute('aria-label', 'Mais opções');
+      const grip = document.createElement('button');
+      grip.type = 'button';
+      grip.className = 'pv-msheet-grip';
+      grip.setAttribute('aria-label', 'Fechar');
+      grip.addEventListener('click', closeSheet);
+      const account = document.createElement('a');
+      account.className = 'pv-msheet-account';
+      account.href = '/perfil.html';
+      account.innerHTML = `<span class="pv-msheet-avatar" aria-hidden="true"></span><span><strong>Meu perfil</strong><small>Ver e editar o seu perfil</small></span><span class="pv-msheet-chevron" aria-hidden="true">${svgIcon('chevron')}</span>`;
+      const grid = document.createElement('div');
+      grid.className = 'pv-msheet-grid';
+      grid.append(tile(destination('projections').href, 'projections', 'Projeções'), tile('/events.html', 'events', 'Eventos'),
+        tile('/gamification.html', 'rewards', 'Recompensas'), tile('/editar-perfil.html', 'edit', 'Editar perfil'));
+      // No app instalado não faz sentido oferecer o download.
+      if (!window.Capacitor?.isNativePlatform?.() && !window.purpDesktop) grid.append(tile('/downloads.html', 'download', 'Baixar app'));
+      const admin = tile('/admin.html', 'admin', 'Administração');
+      admin.classList.add('pv-msheet-admin');
+      admin.hidden = true;
+      grid.append(admin);
+      const theme = themeButton();
+      theme.classList.add('pv-msheet-theme');
+      const legal = document.createElement('p');
+      legal.className = 'pv-msheet-legal';
+      legal.innerHTML = '<a href="/rules.html">Regras</a><span aria-hidden="true">·</span><a href="/privacy.html">Privacidade</a>';
+      sheet.append(grip, account, grid, theme, legal);
+      document.body.append(backdrop, sheet);
+      fillAccount(account, window.__purpMe);
+      document.addEventListener('purp:me', event => fillAccount(account, event.detail));
+      document.addEventListener('keydown', event => { if (event.key === 'Escape') closeSheet(); });
+      // Arrastar para baixo fecha.
+      let startY = null;
+      sheet.addEventListener('touchstart', event => { startY = sheet.scrollTop <= 0 ? event.touches[0].clientY : null; }, { passive: true });
+      sheet.addEventListener('touchmove', event => {
+        if (startY === null) return;
+        const drag = Math.max(0, event.touches[0].clientY - startY);
+        sheet.style.transform = drag ? `translateY(${drag}px)` : '';
+      }, { passive: true });
+      sheet.addEventListener('touchend', event => {
+        if (startY === null) return;
+        const drag = event.changedTouches[0].clientY - startY;
+        startY = null;
+        sheet.style.transform = '';
+        if (drag > 90) closeSheet();
+      });
+    }
+    sheet.previousElementSibling.classList.add('open');
+    sheet.classList.add('open');
+    trigger.setAttribute('aria-expanded', 'true');
+    requestAnimationFrame(() => sheet.querySelector('.pv-msheet-account')?.focus({ preventScroll: true }));
+  }
+
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
   else init();
   syncAccount();

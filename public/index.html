@@ -40,7 +40,7 @@
   <meta name="description" content="Purp: comunidades, conversas, publicações, eventos e projeções.">
   <link rel="stylesheet" href="/style/purpverse.css?v=7">
   <link rel="stylesheet" href="/style/purp-chat.css?v=6">
-  <script src="/script/purpverse-shell.js?v=11"></script>
+  <script src="/script/purpverse-shell.js?v=12"></script>
   <script src="/script/purpverse-home.js?v=4" defer></script>
 </head>
 
@@ -139,6 +139,7 @@
     id="app-screen"
   >
     <header class="app-header">
+      <button type="button" class="room-back-button" data-room-action="leave-room" aria-label="Voltar para os chats"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
       <div class="room-heading">
         <span class="chat-room-mascot pv-logo" aria-hidden="true"></span>
         <span class="app-name">
@@ -181,6 +182,7 @@
             <button type="button" data-community-tab="polls" role="menuitem" aria-expanded="false">◉ Enquetes</button>
             <button type="button" data-community-tab="search" role="menuitem" aria-expanded="false">⌕ Buscar mensagens</button>
             <button type="button" id="room-voice-toggle" role="menuitem" aria-expanded="false">🎙 Voz e compartilhar tela</button>
+            <button type="button" data-room-action="room-live-toggle" role="menuitem">▶ Projeção: assistir junto</button>
             <div class="room-options-divider" role="separator"></div>
           </div>
           <button type="button" data-room-action="room-info-open" role="menuitem">Participantes e informações</button>
