@@ -55,7 +55,7 @@
 
   // Estilos dos recursos novos (stories, temas, reações...) em todas as páginas.
   if (!document.querySelector('link[data-purp-extras]')) {
-    const extras = document.createElement('link'); extras.rel = 'stylesheet'; extras.href = '/style/purp-extras.css?v=4';
+    const extras = document.createElement('link'); extras.rel = 'stylesheet'; extras.href = '/style/purp-extras.css?v=5';
     extras.dataset.purpExtras = '1'; document.head.append(extras);
   }
 
@@ -71,7 +71,7 @@
     'midnight-gold': { hue: 43, spread: 0.08, sat: 1, dim: 0.16, darkSat: 0.16, meta: '#050505' },
   };
   const APP_THEMES = Object.keys(THEME_SPECS);
-  const SKIP_SELECTOR = /data-app-theme|pt-theme-sample|pt-entry|pt-name-|st-bg-|frame-(?:ember|amethyst)|theme-(?:night|aurora)/;
+  const SKIP_SELECTOR = /danger|data-app-theme|pt-theme-sample|pt-entry|pt-name-|st-bg-|frame-(?:ember|amethyst)|theme-(?:night|aurora)/;
   const COLOR = /#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b|rgba?\([^()]*\)|hsla?\([^()]*\)/gi;
   let activeSpec = null;
   let activeTheme = '';
@@ -294,18 +294,36 @@
     });
   }
 
+  // Ícones de traço, na cor do texto (seguem o tema e o modo claro).
+  const ICONS = {
+    chats: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+    messages: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>',
+    feed: '<path d="M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z"/><path d="M19 17l.7 2.3L22 20l-2.3.7L19 23l-.7-2.3L16 20l2.3-.7z"/>',
+    projections: '<rect x="2" y="4" width="20" height="14" rx="2"/><path d="m10 8 5 3-5 3z"/><path d="M8 21h8"/>',
+    events: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+    notifications: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+    profile: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  };
+  const svgIcon = key => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[key]}</svg>`;
+  // "mobile" marca o que aparece na barra de baixo do celular (cabem quatro).
   const destinations = [
-    { href: '/index.html', icon: '▤', label: 'Chats', key: 'chats' },
-    { href: '/index.html#communities', icon: '◎', label: 'Comunidades', key: 'communities' },
-    { href: '/index.html?sala=geral#projections', icon: '▣', label: 'Projeções', key: 'projections' },
-    { href: '/perfil.html', icon: '◉', label: 'Perfil', key: 'profile' },
+    { href: '/index.html', label: 'Chats', key: 'chats', mobile: true },
+    { href: '/direct.html', label: 'Mensagens', key: 'messages', mobile: true },
+    { href: '/feed.html', label: 'Feed', key: 'feed' },
+    { href: '/index.html?sala=geral#projections', label: 'Projeções', key: 'projections', mobile: true },
+    { href: '/events.html', label: 'Eventos', key: 'events' },
+    { href: '/notifications.html', label: 'Notificações', key: 'notifications', badge: true },
+    { href: '/perfil.html', label: 'Perfil', key: 'profile', mobile: true },
   ];
   const activeKey = () => {
     const path = location.pathname;
     if (path.endsWith('perfil.html') || path.endsWith('editar-perfil.html') || path.endsWith('gamification.html')) return 'profile';
-    if (path.endsWith('index.html') && location.hash === '#communities') return 'communities';
+    if (path.endsWith('direct.html')) return 'messages';
+    if (path.endsWith('feed.html')) return 'feed';
+    if (path.endsWith('events.html')) return 'events';
+    if (path.endsWith('notifications.html')) return 'notifications';
     if (path.endsWith('index.html') && location.hash === '#projections') return 'projections';
-    if (path.endsWith('index.html') || path.endsWith('direct.html')) return 'chats';
+    if (path.endsWith('index.html') || path === '/') return 'chats';
     return '';
   };
 
@@ -335,9 +353,16 @@
     anchor.href = destination.href;
     if (destination.key === activeKey()) anchor.setAttribute('aria-current', 'page');
     const icon = document.createElement('span');
-    icon.className = mobile ? '' : 'pv-sidebar-icon';
+    icon.className = mobile ? 'pv-nav-icon' : 'pv-sidebar-icon';
     icon.setAttribute('aria-hidden', 'true');
-    icon.textContent = destination.icon;
+    icon.innerHTML = svgIcon(destination.key);
+    if (destination.badge) {
+      const badge = document.createElement('span');
+      badge.className = 'notification-badge pv-nav-badge hidden';
+      badge.textContent = '0';
+      icon.append(badge);
+      anchor.classList.add('notification-link');
+    }
     const label = document.createElement('small');
     label.textContent = destination.label;
     anchor.append(icon, label);
@@ -371,11 +396,7 @@
     const spacer = document.createElement('span');
     spacer.className = 'pv-sidebar-spacer';
     sidebar.append(spacer);
-    const feed = document.createElement('a');
-    feed.href = '/feed.html';
-    feed.innerHTML = '<span class="pv-sidebar-icon" aria-hidden="true">✦</span><small>Feed</small>';
-    if (path.endsWith('/feed.html')) feed.setAttribute('aria-current', 'page');
-    sidebar.append(feed, themeButton(true));
+    sidebar.append(themeButton(true));
     document.body.prepend(sidebar);
 
     const existingNav = document.querySelector('.mobile-bottom-nav, .dm-bottom-nav, .notification-bottom-nav');
@@ -383,7 +404,7 @@
       const mobile = document.createElement('nav');
       mobile.className = 'pv-mobile-nav';
       mobile.setAttribute('aria-label', 'Navegação principal');
-      destinations.forEach(destination => mobile.append(link(destination, true)));
+      destinations.filter(destination => destination.mobile).forEach(destination => mobile.append(link(destination, true)));
       document.body.append(mobile);
       document.body.classList.add('pv-extra-nav');
     }
@@ -405,7 +426,9 @@
     if (roomMenu) {
       const toggle = themeButton();
       toggle.setAttribute('role', 'menuitem');
-      roomMenu.append(toggle);
+      toggle.classList.add('room-menu-theme');
+      const links = roomMenu.querySelector('.room-menu-links');
+      if (links) links.before(toggle); else roomMenu.append(toggle);
     }
     window.addEventListener('hashchange', () => {
       document.querySelectorAll('.pv-sidebar a, .pv-mobile-nav a').forEach(anchor => {

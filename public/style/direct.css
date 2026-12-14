@@ -53,3 +53,34 @@ html, body { overflow: hidden; }
 .dm-drop{position:absolute;inset:0;z-index:5;display:grid;place-items:center;border:3px dashed #bea1ff;background:#101625dd;color:#fff;font-size:18px;font-weight:800;pointer-events:none}
 .dm-check{display:flex!important;align-items:center;gap:8px}.dm-check input{width:auto!important}
 #dm-sound-test{padding:6px 10px;border:1px solid #61577d;border-radius:8px;background:#332e4b;color:#eee4ff;margin-bottom:12px}
+/* Mensagens no mesmo formato da sala: avatar, nome, horário e ⋯ no topo; reações em fichas. */
+.dm-shell .dm-messages{gap:12px;padding:20px clamp(12px,3vw,36px) 24px}
+.dm-shell .dm-message{display:flex;flex-direction:column;gap:7px;max-width:min(76%,620px);padding:10px 13px;border-radius:18px;border-bottom-left-radius:8px;font-size:14px;line-height:1.5}
+.dm-shell .dm-message.mine{border-bottom-left-radius:18px;border-bottom-right-radius:8px}
+.dm-shell .dm-message p{margin:0}
+.dm-message-meta{display:flex;align-items:center;justify-content:flex-start;gap:8px;font-size:inherit;opacity:1}
+.dm-msg-avatar{flex:none;display:grid;place-items:center;width:34px;height:34px;overflow:hidden;border:1px solid #d58aff88;border-radius:50%;background:#6e2daf;color:#fff;font-size:14px;font-weight:800}
+.dm-msg-avatar img{width:100%;height:100%;object-fit:cover}
+.pt-frame-wrap.has-frame>.dm-msg-avatar{border-width:0}
+.dm-msg-name{min-width:0;overflow:hidden;color:inherit;font-size:13px;font-weight:800;text-decoration:none;text-overflow:ellipsis;white-space:nowrap}
+.dm-msg-name:hover{text-decoration:underline}
+.dm-msg-time{margin-left:auto;color:inherit;font-size:10px;opacity:.78;white-space:nowrap}
+.dm-menu-button{display:grid;place-items:center;flex:none;min-width:32px;min-height:32px;padding:0;border:0;border-radius:8px;background:transparent;color:inherit;font-size:20px;line-height:1;opacity:.85;cursor:pointer}
+.dm-menu-button:hover,.dm-menu-button:focus-visible{background:#ffffff2e;opacity:1}
+.dm-shell .dm-quote{display:grid;gap:2px;width:100%;margin:0;padding:6px 9px;border:0;border-left:3px solid #bb92eb;border-radius:6px;background:#411e60;color:inherit;font:inherit;text-align:left;opacity:1;cursor:pointer}
+.dm-shell .dm-message.mine .dm-quote{background:#ffffff26}
+.dm-quote strong{font-size:11px}
+.dm-quote span{overflow:hidden;font-size:11px;opacity:.85;text-overflow:ellipsis;white-space:nowrap}
+.dm-reactions{display:flex;flex-wrap:wrap;gap:4px}
+.dm-reactions button{min-width:36px;min-height:30px;padding:2px 8px;border:1px solid #a767d3;border-radius:20px;background:#3a1d56;color:#f3e4ff;font-size:12px;cursor:pointer}
+.dm-message.mine .dm-reactions button{background:#5b2190;color:#fff}
+.dm-reactions button.active{border-color:#fff;box-shadow:0 0 0 1px #fff inset}
+.dm-message.highlight-original{outline:2px solid #e3b6ff;outline-offset:3px}
+html[data-theme="light"] .dm-shell .dm-message:not(.mine) .dm-quote{background:#f1e2fa}
+html[data-theme="light"] .dm-message:not(.mine) .dm-reactions button{background:#f1e2fa;color:#49245e}
+html[data-theme="light"] .dm-message:not(.mine) .dm-msg-time{color:#6a4e78}
+@media(max-width:620px){.dm-shell .dm-message{max-width:88%;padding:9px 11px;font-size:13px}.dm-shell .dm-messages{padding:12px 10px}}
+html[data-theme="light"] .dm-shell .dm-message.mine .dm-message-meta,html[data-theme="light"] .dm-shell .dm-message.mine .dm-msg-time{color:#fff}
+html[data-theme="light"] .dm-shell .dm-reply{border-top:1px solid var(--pv-border);background:var(--pv-surface-2);color:var(--pv-text)}
+html[data-theme="light"] .dm-shell .dm-reply button{color:var(--pv-text)}
+html[data-theme="light"] .dm-chat-header #dm-media-toggle{background:#7829c6;color:#fff}

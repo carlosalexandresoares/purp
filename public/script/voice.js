@@ -52,6 +52,8 @@ async function loadRooms() {
     const result = await emit('voice:list', { roomId: state.roomId });
     const list = $('voice-room-list'); list.replaceChildren();
     $('voice-room-count').textContent = result.rooms.length ? `${result.rooms.length} aberta(s)` : '';
+    // Sem chamada aberta, a barra de voz some da tela e fica só o ícone no cabeçalho.
+    $('voice-section').classList.toggle('has-rooms', result.rooms.length > 0);
     if (!result.rooms.length) list.append(element('p', 'Nenhuma sala de voz aberta.'));
     for (const room of result.rooms) {
       const card = element('div', '', 'voice-room-card');

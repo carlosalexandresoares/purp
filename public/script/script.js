@@ -1,13 +1,13 @@
 import state from "./state.js";
 import { fetchWithTimeout } from './request-timeout.js';
 import { loadAuthenticatedUser } from "./auth.js?v=5";
-import { initializeChat } from "./chat.js?v=19";
+import { initializeChat } from "./chat.js?v=20";
 import { initializeYouTube, stopTimeUpdater } from "./youtube.js?v=11";
 import { initializeLive } from "./live.js?v=12";
 import { initializeMiniPlayer, openSitePage } from './mini-player.js?v=10';
 import { initializeMentions } from './mentions.js?v=1';
-import { initializeCommunity, loadDiscover, loadTopics } from './community.js?v=9';
-import { initializeVoice } from './voice.js?v=4';
+import { initializeCommunity, loadDiscover, loadTopics } from './community.js?v=10';
+import { initializeVoice } from './voice.js?v=5';
 import { initializeModeration, setModerationMembers } from './moderation-ui.js?v=2';
 import { renderRoomAdminExtras } from './room-admin-extras.js?v=1';
 
@@ -47,13 +47,19 @@ roomOptionsToggle.addEventListener("click", () => {
 roomOptionsMenu.addEventListener("click", (event) => {
   if (event.target.closest('button[role="menuitem"]')) closeRoomOptions();
 });
-roomVoiceToggle.addEventListener("click", () => {
+const voiceToggles = [roomVoiceToggle, ...document.querySelectorAll("[data-voice-toggle]")];
+voiceToggles.forEach(button => button.addEventListener("click", () => {
   voiceSection.open = !voiceSection.open;
   if (voiceSection.open) voiceSection.scrollIntoView({ block: "nearest" });
-});
+}));
 voiceSection.addEventListener("toggle", () => {
-  roomVoiceToggle.setAttribute("aria-expanded", String(voiceSection.open));
+  voiceToggles.forEach(button => button.setAttribute("aria-expanded", String(voiceSection.open)));
 });
+// No cabeçalho, o ícone de projeção mostra ou esconde o painel de "assistir junto".
+const roomLiveToggle = document.getElementById("room-live-toggle");
+roomLiveToggle.addEventListener("click", () => projectionsTab.click());
+new MutationObserver(() => roomLiveToggle.setAttribute("aria-expanded", String(appScreen.classList.contains("mobile-projections-open"))))
+  .observe(appScreen, { attributes: true, attributeFilter: ["class"] });
 document.addEventListener("click", (event) => {
   if (!event.target.closest(".mobile-header-actions")) closeRoomOptions();
 });
@@ -167,12 +173,7 @@ function showRoomsScreen() {
 
 function syncRoomsNavigation() {
   const communities = window.location.hash === "#communities";
-  const chatsLink = document.querySelector('.rooms-bottom-nav a[href="/index.html"]');
-  const communitiesLink = document.querySelector('.rooms-bottom-nav a[href="/index.html#communities"]');
-  chatsLink.toggleAttribute("aria-current", !communities);
-  communitiesLink.toggleAttribute("aria-current", communities);
-  if (!communities) chatsLink.setAttribute("aria-current", "page");
-  else communitiesLink.setAttribute("aria-current", "page");
+  document.querySelector('.rooms-bottom-nav a[href="/index.html"]')?.setAttribute("aria-current", "page");
   if (communities) requestAnimationFrame(() => document.getElementById("communities").scrollIntoView({ block: "start", behavior: "instant" }));
 }
 window.addEventListener("hashchange", syncRoomsNavigation);

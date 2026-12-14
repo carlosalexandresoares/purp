@@ -189,7 +189,7 @@ async function me(req, res) {
         nowPlaying: true,
         presenceStatus: true,
         createdAt: true,
-        inventory: { where: { equipped: true, item: { type: { in: ['APP_THEME', 'NAME_COLOR'] } } },
+        inventory: { where: { equipped: true, item: { type: { in: ['APP_THEME', 'NAME_COLOR', 'FRAME'] } } },
           select: { item: { select: { type: true, cssToken: true } } } }
       }
     });
@@ -205,7 +205,7 @@ async function me(req, res) {
     const equipped = type => inventory.find(entry => entry.item.type === type)?.item.cssToken || null;
     return res.status(200).json({
       success: true,
-      user: { ...profile, appTheme: equipped('APP_THEME'), nameColor: equipped('NAME_COLOR'), sessionId: req.sessionId }
+      user: { ...profile, appTheme: equipped('APP_THEME'), nameColor: equipped('NAME_COLOR'), frame: equipped('FRAME'), sessionId: req.sessionId }
     });
   } catch (error) {
     console.error("Erro ao buscar usuário:", error);

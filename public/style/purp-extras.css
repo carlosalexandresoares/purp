@@ -262,3 +262,41 @@ html body .game-section-nav a[aria-current="page"]:hover { background: var(--pv-
   .game-section-nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .game-section-nav a { flex: 1 0 auto; }
 }
+
+/* ---------- Menu de ações da mensagem (sala e privado) ---------- */
+.pt-action-menu { position: fixed; z-index: 1000; display: flex; flex-direction: column; gap: 2px; width: 248px; max-width: calc(100vw - 16px); max-height: min(80dvh, 520px); overflow-y: auto; padding: 8px; border: 1px solid var(--pv-border, #633b8c); border-radius: 14px; background: var(--pv-surface, #180d2b); color: var(--pv-text, #f8f1ff); box-shadow: 0 18px 48px #05010dcc; font: 500 14px/1.2 system-ui, "Segoe UI", Arial, sans-serif; animation: pt-menu-in .12s ease-out; }
+@keyframes pt-menu-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+.pt-action-reactions { display: flex; justify-content: space-between; gap: 2px; padding: 2px 2px 4px; }
+.pt-action-reactions button { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: transparent; font-size: 21px; line-height: 1; cursor: pointer; transition: transform .1s, background .1s; }
+.pt-action-reactions button:hover, .pt-action-reactions button:focus-visible { background: var(--pv-surface-2, #24143a); transform: scale(1.15); }
+.pt-action-reactions button.active { background: var(--pv-elevated, #352052); box-shadow: 0 0 0 2px var(--pv-vibrant, #a855f7) inset; }
+.pt-action-separator { height: 1px; margin: 4px 6px; background: var(--pv-border, #633b8c); opacity: .7; }
+.pt-action-menu > button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 8px 10px; border: 0; border-radius: 9px; background: transparent; color: inherit; font: inherit; font-weight: 500; text-align: left; cursor: pointer; }
+.pt-action-menu > button svg { flex: none; opacity: .85; }
+.pt-action-menu > button:hover, .pt-action-menu > button:focus-visible { background: var(--pv-surface-2, #24143a); outline: none; }
+.pt-action-menu button:focus-visible { outline: 2px solid var(--pv-focus, #dbb6ff); outline-offset: -2px; }
+.pt-action-menu > button.pt-action-danger { color: #ff6b7a; }
+html[data-theme="light"] .pt-action-menu > button.pt-action-danger { color: #c0263a; }
+.pt-action-menu > button.pt-action-danger:hover { background: #ff4d6a1f; }
+.pt-action-backdrop { position: fixed; inset: 0; z-index: 999; background: #05010d99; animation: pt-fade .15s ease-out; }
+@keyframes pt-fade { from { opacity: 0; } }
+.pt-action-menu.pt-action-sheet { inset: auto 0 0 0; width: auto; max-width: none; max-height: 75dvh; padding: 10px 10px max(14px, env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0; border-bottom: 0; animation: pt-sheet-in .18s ease-out; }
+.pt-action-sheet::before { content: ""; align-self: center; width: 40px; height: 4px; margin: 0 0 8px; border-radius: 4px; background: var(--pv-border, #633b8c); }
+.pt-action-sheet .pt-action-reactions button { width: 44px; height: 44px; font-size: 24px; }
+.pt-action-sheet > button { min-height: 48px; font-size: 15px; }
+@keyframes pt-sheet-in { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { .pt-action-menu, .pt-action-backdrop { animation: none; } }
+
+/* ---------- Barra lateral ---------- */
+.pv-sidebar { overflow-y: auto; scrollbar-width: none; }
+.pv-sidebar-icon, .pv-nav-icon { position: relative; display: inline-grid; place-items: center; }
+.pv-sidebar-icon svg { width: 22px; height: 22px; }
+.pv-nav-icon svg { width: 21px; height: 21px; }
+.pv-nav-badge { position: absolute; top: -7px; right: -11px; min-width: 18px; height: 18px; padding: 0 5px; border: 2px solid var(--pv-surface, #180d2b); border-radius: 9px; background: #e5383b; color: #fff; font: 800 10px/14px Arial, sans-serif; text-align: center; }
+.pv-nav-badge.hidden { display: none; }
+@media (max-height: 760px) and (min-width: 901px) and (max-width: 1199px) {
+  .pv-sidebar a:not(.pv-sidebar-brand), .pv-sidebar .pv-theme-toggle { min-height: 52px; }
+}
+@media (max-height: 640px) and (min-width: 1200px) {
+  .pv-sidebar a:not(.pv-sidebar-brand), .pv-sidebar .pv-theme-toggle { min-height: 42px; padding-block: 6px; }
+}

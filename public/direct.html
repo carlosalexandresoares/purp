@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>Mensagens privadas | Purp</title>
-  <link rel="stylesheet" href="/style/direct.css?v=6">
+  <link rel="stylesheet" href="/style/direct.css?v=7">
   <link rel="stylesheet" href="/style/notification-badge.css?v=1">
   <script src="/socket.io/socket.io.js"></script>
   <script src="/script/notification-badge.js?v=3" defer></script>
   <script src="/script/avatar-frames.js?v=2"></script>
-  <script type="module" src="/script/direct.js?v=10"></script>
+  <script type="module" src="/script/direct.js?v=11"></script>
   <link rel="icon" type="image/png" href="/image/purp-mascot.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/image/app/apple-touch-icon.png">
@@ -20,7 +20,7 @@
   <meta name="theme-color" content="#0B0716">
   <meta name="description" content="Purp: comunidades, conversas, publicações, eventos e projeções.">
   <link rel="stylesheet" href="/style/purpverse.css?v=7">
-  <script src="/script/purpverse-shell.js?v=8"></script>
+  <script src="/script/purpverse-shell.js?v=9"></script>
 </head>
 <body>
   <div class="dm-shell">
@@ -64,6 +64,6 @@
   <dialog id="dm-settings" class="dm-dialog"><div class="dm-dialog-head"><h2>Privacidade e status</h2><button type="button" data-close="dm-settings">×</button></div><label>Quem pode me enviar mensagens<select id="dm-privacy"><option value="EVERYONE">Todos</option><option value="FOLLOWERS">Apenas seguidores</option><option value="FOLLOWING">Apenas pessoas que sigo</option><option value="NOBODY">Ninguém</option></select></label><label>Meu status<select id="dm-presence"><option value="ONLINE">Online</option><option value="AWAY">Ausente</option><option value="BUSY">Ocupado</option><option value="INVISIBLE">Invisível</option></select></label><label>Mensagem de status<input id="dm-status-text" maxlength="100"></label><label class="dm-check"><input id="dm-sound" type="checkbox"> Som ao receber mensagens</label><button type="button" id="dm-sound-test">Testar o som</button><button type="button" id="dm-settings-save">Salvar</button><h3>Usuários bloqueados</h3><div id="dm-blocks"></div><p id="dm-settings-status" role="status"></p></dialog>
   <dialog id="dm-stickers" class="dm-dialog"><div class="dm-dialog-head"><h2>Figurinhas</h2><button type="button" data-close="dm-stickers">×</button></div><div id="dm-sticker-grid"></div><p id="dm-sticker-status"></p></dialog>
   <dialog id="dm-report" class="dm-dialog"><div class="dm-dialog-head"><h2>Denunciar conversa</h2><button type="button" data-close="dm-report">×</button></div><label>Motivo<select id="dm-report-reason"><option value="SPAM">Spam</option><option value="HARASSMENT">Assédio</option><option value="INAPPROPRIATE">Conteúdo impróprio</option><option value="OTHER">Outro</option></select></label><label>Detalhes (opcional)<input id="dm-report-details" maxlength="500"></label><button type="button" id="dm-report-send">Enviar denúncia</button><p id="dm-report-status" role="status"></p></dialog>
-  <nav class="dm-bottom-nav" aria-label="Navegação principal"><a href="/index.html" aria-current="page">▤<small>Chats</small></a><a href="/index.html#communities">◎<small>Comunidades</small></a><a href="/index.html?sala=geral#projections">▣<small>Projeções</small></a><a href="/perfil.html">◉<small>Perfil</small></a></nav>
+  <nav class="dm-bottom-nav" aria-label="Navegação principal"><a href="/index.html">▤<small>Chats</small></a><a href="/direct.html" aria-current="page">✉<small>Mensagens</small></a><a href="/index.html?sala=geral#projections">▣<small>Projeções</small></a><a href="/perfil.html">◉<small>Perfil</small></a></nav>
 </body>
 </html>

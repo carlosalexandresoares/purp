@@ -1,5 +1,33 @@
 # Aplicativos Purp
 
+## Beta 33: chat mais limpo, menu de mensagem novo e barra lateral (14/12/2026)
+
+**Menu da mensagem (sala e privado)**
+- Mesmo formato nos dois chats: as seis reações numa fileira em cima, depois as ações com ícone (Responder, Copiar texto, Editar, Encaminhar, Fixar, Salvar figurinha) e, separadas em vermelho no fim, Denunciar e Apagar. A sua reação fica marcada, e tocar nela de novo a remove.
+- Saíram do menu as seis linhas "Reagir …" e a opção "Informações". O horário completo aparece ao parar o mouse sobre a hora.
+- No celular, o menu abre como uma gaveta embaixo da tela (toque longo ou ⋯). No computador, abre ao lado do ⋯ ou com o botão direito. Esc fecha, e as setas navegam entre as opções.
+
+**Chat privado com o estilo da sala:** cada mensagem tem avatar (com moldura), nome, horário e ⋯, com o mesmo balão, tamanho de texto e citação de resposta da sala. A fileira fixa de botões embaixo de cada mensagem (Responder, Encaminhar, reações, Excluir) foi trocada pelo menu. As reações aparecem em fichas com contagem. `/api/auth/me` agora informa a moldura equipada, para as suas mensagens também mostrarem a moldura.
+
+**Tela da sala no computador**
+- Fixadas, Enquetes, Buscar, Voz e Projeção viraram ícones no cabeçalho, ao lado do ⋮.
+- A barra "Voz e compartilhar tela" só aparece com chamada aberta.
+- O painel de live só aparece com live ativa ou ao tocar no ícone de projeção. Com live ativa, o ícone mostra uma bolinha vermelha.
+- O espaço liberado vai para as mensagens.
+
+**Menu ⋮ da sala:** no computador ficou com Participantes e informações, Convidar, Gerenciar, Fundo, Som, Denunciar e Sair. Notificações, Feed, Eventos e Administração continuam no menu só no celular, onde não há barra lateral. "Mensagens privadas" saiu do menu, porque agora está na barra de baixo.
+
+**Barra lateral:** "Chats" e "Comunidades" abriam a mesma tela. "Comunidades" saiu, e entraram Mensagens, Feed, Eventos e Notificações (com o número de não lidas no sino). Os ícones agora são de traço, na cor do tema. No celular, a barra de baixo troca "Comunidades" por "Mensagens".
+
+**Modo claro:** corrigidos o nome e o horário das suas mensagens no privado (estavam roxo sobre roxo), a faixa "Respondendo a…" e o botão "Assistir juntos".
+
+Android beta 33: 59188746 bytes, SHA-256 7519665a052678312d4490947732b4229771c652e2d0cc47443173b14c3c5b26, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.26: 107331594 bytes, SHA-256 fbff3bb2bb391d154a94dac4021517f8fb1172ebb7e1a43c657759c9c784a8f3, sem assinatura de código.
+
+**Testes**
+- Automatizados: 65 aprovados, 13 integrações opcionais ignoradas.
+- Integração com servidor local: conversas privadas, comunidade e atualização grande aprovadas.
+- No navegador, com contas temporárias: reagir, remover a reação e responder pelo menu novo na sala e no privado; os ícones do cabeçalho abrem e fecham os painéis; sem erros de JavaScript em 7 páginas no computador, no celular (412 px) e no modo claro.
+
 ## Beta 32: stories, modo claro e recompensas em abas (14/12/2026)
 
 **Stories**

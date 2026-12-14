@@ -368,3 +368,24 @@ html[data-theme="light"] .app-screen .sticker-panel { border-color: #bc8cdd; bac
 .messages.drop-active{outline:3px dashed #bea1ff;outline-offset:-6px}
 .image-viewer{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:16px;background:#050816ee;cursor:zoom-out}
 .image-viewer img{max-width:100%;max-height:100%;border-radius:8px}
+
+/* ---------- Cabeçalho da sala mais limpo ---------- */
+/* Fixadas, enquetes, busca, voz e projeção viram ícones ao lado do ⋮; os painéis só aparecem quando abertos. */
+.app-screen .room-quick-tools { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.app-screen .room-quick-tools button { position: relative; display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 1px solid #9d52d455; border-radius: 12px; background: #ffffff0a; color: #f0dcff; cursor: pointer; transition: background .12s, border-color .12s; }
+.app-screen .room-quick-tools button:hover { background: #3d1a58; border-color: #c574ff; }
+.app-screen .room-quick-tools button[aria-expanded="true"] { background: #54216f; border-color: #c574ff; color: #fff; }
+.app-screen .room-quick-tools button:focus-visible { outline: 2px solid var(--pv-focus, #dbb6ff); outline-offset: 2px; }
+.app-screen .room-tool-dot { position: absolute; top: 6px; right: 6px; display: none; width: 9px; height: 9px; border-radius: 50%; background: #ff4d6a; box-shadow: 0 0 0 2px #301447; }
+.app-screen:has(#live-panel.active) .room-tool-dot { display: block; }
+.app-screen .voice-section:not([open]):not(.has-rooms) { display: none; }
+.app-screen:not(.mobile-projections-open) #live-panel:not(.active) { display: none; }
+.app-screen .community-tools:has(> .community-tool-panel.hidden) { display: none; }
+.room-options-menu .room-menu-danger { color: #ff8b98; }
+html[data-theme="light"] .room-options-menu .room-menu-danger { color: #c0263a; }
+html[data-theme="light"] .app-screen .room-quick-tools button { border-color: #c7a6e5; background: #fff; color: #4b2470; }
+html[data-theme="light"] .app-screen .room-quick-tools button[aria-expanded="true"] { background: #7829c6; border-color: #7829c6; color: #fff; }
+@media (max-width: 620px) { .app-screen .room-quick-tools { display: none; } }
+@media (min-width: 621px) { .room-options-menu .room-menu-tools { display: none; } }
+@media (min-width: 901px) { .room-options-menu :is(.room-menu-links, .room-menu-theme) { display: none !important; } }
+html[data-theme="light"] .app-screen .message.user .message-time { color: #f3e6ff; opacity: .9; }

@@ -2,7 +2,7 @@ import state from './state.js';
 import dom from './dom.js';
 import { initializeWallpaper } from './wallpaper.js?v=2';
 import { reportContent } from './moderation-ui.js?v=2';
-import { openForward, inlineEdit, messageFlags, canEdit } from './message-tools.js?v=1';
+import { openForward, inlineEdit, messageFlags, canEdit, openActionMenu, closeActionMenu, bindMessageMenu } from './message-tools.js?v=2';
 
 const $ = id => document.getElementById(id);
 const mediaUrls = new Map();
@@ -13,7 +13,6 @@ const SWIPE_REPLY_MAX = 88;
 let swipeInitialized = false;
 let renderMessage;
 let reply = null;
-let activeMenu = null;
 let recorder = null;
 let stream = null;
 let chunks = [];
@@ -219,61 +218,47 @@ function audioPlayer(data) {
   return player;
 }
 
-let activeMenuOwner = null;
-function closeMenu() { activeMenu?.remove(); activeMenu = null; activeMenuOwner = null; }
-function openMenu(element, data) {
-  closeMenu();
-  const menu = document.createElement('div'); menu.className = 'message-actions'; activeMenu = menu; activeMenuOwner = element;
-  const action = (label, callback) => {
-    const button = document.createElement('button'); button.type = 'button'; button.textContent = label;
-    button.addEventListener('click', () => { closeMenu(); callback(); }); menu.append(button);
-  };
-  if (!data.deleted) action('Responder', () => startReply(data));
-  if (data.type === 'STICKER' && data.mediaId && !data.deleted) action('Salvar figurinha', async () => {
-    try {
-      const result = await api('/stickers/save', { method: 'POST', body: JSON.stringify({ messageId: data.id }) });
-      $('sticker-panel').classList.remove('hidden');
-      await loadStickers(true);
-      $('sticker-status').textContent = result.alreadySaved ? 'Esta figurinha já está na sua biblioteca.' : 'Figurinha salva na sua biblioteca.';
-    } catch (error) { window.alert(error.message); }
-  });
-  if (data.type === 'TEXT' && !data.deleted) action('Copiar texto', () => navigator.clipboard.writeText(data.message).catch(() => {}));
-  if (canEdit(data, data.user.id === state.currentUser?.id)) action('Editar', () => inlineEdit(element.querySelector('.message-text'), data.message, 1000, async text => {
+function closeMenu() { closeActionMenu(); }
+function openMenu(element, data, { anchor, point } = {}) {
+  const mine = data.user.id === state.currentUser?.id;
+  const live = !data.deleted;
+  const items = [];
+  if (live) items.push({ icon: 'reply', label: 'Responder', run: () => startReply(data) });
+  if (live && data.type === 'TEXT') items.push({ icon: 'copy', label: 'Copiar texto', run: () => navigator.clipboard.writeText(data.message).catch(() => {}) });
+  if (canEdit(data, mine)) items.push({ icon: 'edit', label: 'Editar', run: () => inlineEdit(element.querySelector('.message-text'), data.message, 1000, async text => {
     await api(`/messages/${encodeURIComponent(data.id)}`, { method: 'PATCH', body: JSON.stringify({ content: text }) });
-  }));
-  if (data.type === 'TEXT' && !data.deleted) action('Encaminhar', () => openForward({ kind: 'room', id: data.id }, data.message));
-  if (!data.deleted && (state.currentUser?.isSiteAdmin || ['OWNER', 'CO_ADMIN'].includes(state.roomRole)))
-    action('Fixar mensagem', async () => {
+  }) });
+  if (live && data.type === 'TEXT') items.push({ icon: 'forward', label: 'Encaminhar', run: () => openForward({ kind: 'room', id: data.id }, data.message) });
+  if (live && (state.currentUser?.isSiteAdmin || ['OWNER', 'CO_ADMIN'].includes(state.roomRole)))
+    items.push({ icon: 'pin', label: 'Fixar', run: async () => {
       try {
         const response = await fetch(`/api/community/rooms/${encodeURIComponent(state.roomId)}/pins/${encodeURIComponent(data.id)}`, {
           method: 'PUT', headers: { Authorization: `Bearer ${state.token}` },
         });
         if (!response.ok) throw new Error((await response.json().catch(() => ({}))).message || 'Não foi possível fixar.');
       } catch (error) { window.alert(error.message); }
-    });
-  if (!data.deleted) for (const emoji of ['❤️', '😂', '👍', '😮', '😢', '🔥']) action(`Reagir ${emoji}`, () => react(data.id, emoji));
-  if (!data.deleted && data.user.id !== state.currentUser?.id) {
-    action('Denunciar mensagem', () => reportContent('MESSAGE', data.id));
-    if (data.type === 'STICKER' && data.mediaId)
-      action('Denunciar figurinha', () => reportContent('STICKER', data.mediaId));
+    } });
+  if (live && data.type === 'STICKER' && data.mediaId) items.push({ icon: 'save', label: 'Salvar figurinha', run: async () => {
+    try {
+      const result = await api('/stickers/save', { method: 'POST', body: JSON.stringify({ messageId: data.id }) });
+      $('sticker-panel').classList.remove('hidden');
+      await loadStickers(true);
+      $('sticker-status').textContent = result.alreadySaved ? 'Esta figurinha já está na sua biblioteca.' : 'Figurinha salva na sua biblioteca.';
+    } catch (error) { window.alert(error.message); }
+  } });
+  items.push('separator');
+  if (live && !mine) {
+    items.push({ icon: 'flag', label: 'Denunciar', danger: true, run: () => reportContent('MESSAGE', data.id) });
+    if (data.type === 'STICKER' && data.mediaId) items.push({ icon: 'flag', label: 'Denunciar figurinha', danger: true, run: () => reportContent('STICKER', data.mediaId) });
   }
-  if ((data.user.id === state.currentUser?.id || state.currentUser?.isSiteAdmin) && !data.deleted) action('Excluir mensagem', async () => {
-    if (!confirm('Excluir esta mensagem?')) return;
+  if (live && (mine || state.currentUser?.isSiteAdmin)) items.push({ icon: 'trash', label: mine ? 'Apagar' : 'Apagar (administrador)', danger: true, run: async () => {
+    if (!confirm('Apagar esta mensagem?')) return;
     try { await api(`/messages/${encodeURIComponent(data.id)}`, { method: 'DELETE' }); }
     catch (error) { window.alert(error.message); }
-  });
-  action('Informações', () => window.alert(`${data.user.username} · ${new Date(data.createdAt).toLocaleString('pt-BR')} · ${data.type || 'TEXT'}`));
-  // A mensagem fica dentro do histórico rolável. Renderizar o menu no body
-  // evita que ele seja cortado pelas bordas do histórico ou pelo teclado.
-  document.body.append(menu);
-  menu.style.position = 'fixed';
-  const anchor = element.querySelector('.message-menu-button')?.getBoundingClientRect() || element.getBoundingClientRect();
-  const bounds = menu.getBoundingClientRect();
-  const viewport = window.visualViewport;
-  const visibleTop = viewport?.offsetTop || 0;
-  const visibleBottom = visibleTop + (viewport?.height || window.innerHeight);
-  menu.style.left = `${Math.max(8, Math.min(anchor.right - bounds.width, window.innerWidth - bounds.width - 8))}px`;
-  menu.style.top = `${Math.max(visibleTop + 8, Math.min(anchor.bottom + 6, visibleBottom - bounds.height - 8))}px`;
+  } });
+  const current = (data.reactions || []).find(item => item.userId === state.currentUser?.id)?.emoji || null;
+  openActionMenu({ owner: element, anchor: anchor || element.querySelector('.message-menu-button'), point, scrollParent: dom.messages,
+    reactions: live ? { current, pick: emoji => react(data.id, emoji) } : null, items });
 }
 
 export function enhanceMessage(element, data, header, content) {
@@ -303,19 +288,9 @@ export function enhanceMessage(element, data, header, content) {
   if (data.user.nameColor) header.querySelector('.message-username')?.classList.add('pt-name-color', `pt-name-${data.user.nameColor}`);
   if (data.user.frame) window.PurpFrames?.frameAvatar(element.querySelector('.message-avatar'), data.user.frame);
   const button = document.createElement('button'); button.type = 'button'; button.className = 'message-menu-button';
-  button.textContent = '⋯'; button.setAttribute('aria-label', 'Ações da mensagem');
-  button.addEventListener('click', () => activeMenuOwner === element ? closeMenu() : openMenu(element, data));
+  button.textContent = '⋯'; button.setAttribute('aria-label', 'Ações da mensagem'); button.setAttribute('aria-haspopup', 'menu');
   header.append(button);
-  element.addEventListener('contextmenu', event => {
-    if (event.target.closest('button, input, audio, a')) return;
-    event.preventDefault(); openMenu(element, data);
-  });
-  let hold;
-  element.addEventListener('touchstart', event => {
-    if (event.target.closest('button, input, audio, a')) return;
-    hold = setTimeout(() => openMenu(element, data), 550);
-  }, { passive: true });
-  for (const type of ['touchend', 'touchcancel', 'touchmove']) element.addEventListener(type, () => clearTimeout(hold), { passive: true });
+  bindMessageMenu(element, button, options => openMenu(element, renderedMessages.get(element) || data, options));
   updateReactions(element, data.reactions);
 }
 
@@ -522,13 +497,11 @@ export function initializeRichChat(addMessage) {
       await loadPacks(); $('sticker-pack').value = result.pack.id; await loadStickers(true); }
     catch (error) { $('sticker-status').textContent = error.message; }
   });
-  document.addEventListener('click', event => { if (activeMenu && !event.target.closest('.message-actions, .message-menu-button')) closeMenu(); });
-  document.addEventListener('keydown', event => { if (event.key === 'Escape' && activeMenu) { const owner = activeMenuOwner; closeMenu(); owner?.querySelector('.message-menu-button')?.focus(); } });
-  dom.messages.addEventListener('scroll', closeMenu, { passive: true });
-  window.addEventListener('resize', closeMenu);
   state.socket.on('chat-reactions', ({ id, reactions }) => {
     const element = [...dom.messages.querySelectorAll('.message')].find(item => item.dataset.messageId === id);
-    if (element) updateReactions(element, reactions);
+    if (!element) return;
+    const data = renderedMessages.get(element); if (data) data.reactions = reactions;
+    updateReactions(element, reactions);
   });
   state.socket.on('chat-message-edited', ({ id, message, roomId }) => {
     if (roomId !== state.roomId) return;

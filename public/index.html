@@ -27,7 +27,7 @@
 
   <script
     type="module"
-    src="script/script.js?v=50"
+    src="script/script.js?v=51"
   ></script>
   <link rel="icon" type="image/png" href="/image/purp-mascot.png">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -39,8 +39,8 @@
   <meta name="theme-color" content="#0B0716">
   <meta name="description" content="Purp: comunidades, conversas, publicações, eventos e projeções.">
   <link rel="stylesheet" href="/style/purpverse.css?v=7">
-  <link rel="stylesheet" href="/style/purp-chat.css?v=5">
-  <script src="/script/purpverse-shell.js?v=8"></script>
+  <link rel="stylesheet" href="/style/purp-chat.css?v=6">
+  <script src="/script/purpverse-shell.js?v=9"></script>
   <script src="/script/purpverse-home.js?v=4" defer></script>
 </head>
 
@@ -125,7 +125,7 @@
     </div>
     <nav class="mobile-bottom-nav rooms-bottom-nav" aria-label="Navegação principal">
       <a href="/index.html" aria-current="page"><span aria-hidden="true">▤</span><small>Chats</small></a>
-      <a href="/index.html#communities"><span aria-hidden="true">◎</span><small>Comunidades</small></a>
+      <a href="/direct.html"><span aria-hidden="true">✉</span><small>Mensagens</small></a>
       <a href="/index.html?sala=geral#projections"><span aria-hidden="true">▣</span><small>Projeções</small></a>
       <a href="/perfil.html"><span aria-hidden="true">◉</span><small>Perfil</small></a>
     </nav>
@@ -166,27 +166,38 @@
         <button type="button" class="manage-room-button" data-report-room>Denunciar comunidade</button>
         <button type="button" id="leave-room" class="leave-room-button">Todos os chats</button>
       </div>
+      <div class="room-quick-tools" role="toolbar" aria-label="Recursos da sala">
+        <button type="button" data-community-tab="pins" aria-expanded="false" aria-label="Mensagens fixadas" title="Mensagens fixadas"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.8l-1.8-.9A2 2 0 0 1 15 10.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></button>
+        <button type="button" data-community-tab="polls" aria-expanded="false" aria-label="Enquetes" title="Enquetes"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M8 17V11M13 17V7M18 17v-4"/></svg></button>
+        <button type="button" data-community-tab="search" aria-expanded="false" aria-label="Buscar mensagens" title="Buscar mensagens"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></button>
+        <button type="button" data-voice-toggle aria-expanded="false" aria-label="Voz e compartilhar tela" title="Voz e compartilhar tela"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/></svg></button>
+        <button type="button" id="room-live-toggle" aria-expanded="false" aria-label="Projeção: assistir junto" title="Projeção: assistir junto"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="m10 8 5 3-5 3z"/><path d="M8 21h8"/></svg><span class="room-tool-dot" aria-hidden="true"></span></button>
+      </div>
       <div class="mobile-header-actions">
         <button type="button" id="room-options-toggle" aria-label="Opções da sala" aria-expanded="false" aria-controls="room-options-menu">⋮</button>
         <div id="room-options-menu" class="room-options-menu hidden" role="menu">
-          <p class="room-options-heading">Recursos da comunidade</p>
-          <button type="button" data-community-tab="pins" role="menuitem" aria-expanded="false">📌 Mensagens fixadas</button>
-          <button type="button" data-community-tab="polls" role="menuitem" aria-expanded="false">◉ Enquetes</button>
-          <button type="button" data-community-tab="search" role="menuitem" aria-expanded="false">⌕ Buscar mensagens</button>
-          <button type="button" id="room-voice-toggle" role="menuitem" aria-expanded="false">🎙 Voz e compartilhar tela</button>
-          <div class="room-options-divider" role="separator"></div>
-          <a href="/notifications.html" class="notification-link" role="menuitem">🔔 Notificações <span class="notification-badge hidden">0</span></a>
+          <div class="room-menu-tools">
+            <button type="button" data-community-tab="pins" role="menuitem" aria-expanded="false">📌 Mensagens fixadas</button>
+            <button type="button" data-community-tab="polls" role="menuitem" aria-expanded="false">◉ Enquetes</button>
+            <button type="button" data-community-tab="search" role="menuitem" aria-expanded="false">⌕ Buscar mensagens</button>
+            <button type="button" id="room-voice-toggle" role="menuitem" aria-expanded="false">🎙 Voz e compartilhar tela</button>
+            <div class="room-options-divider" role="separator"></div>
+          </div>
+          <button type="button" data-room-action="room-info-open" role="menuitem">Participantes e informações</button>
+          <button type="button" data-room-action="room-invite-open" class="hidden" role="menuitem">Convidar pessoa</button>
+          <button type="button" data-room-action="manage-room" class="hidden" role="menuitem">Gerenciar chat</button>
           <button type="button" data-room-action="wallpaper-open" role="menuitem">Personalizar fundo</button>
           <button type="button" data-room-action="chat-sound-toggle" role="menuitem">🔔 Som: ligado</button>
-          <button type="button" data-room-action="manage-room" class="hidden" role="menuitem">Gerenciar chat</button>
-          <button type="button" data-room-action="room-invite-open" class="hidden" role="menuitem">Convidar pessoa</button>
-          <button type="button" data-report-room role="menuitem">Denunciar comunidade</button>
-          <a href="/admin.html" class="site-admin-link hidden" role="menuitem">Administração</a>
-          <a href="/direct.html" role="menuitem">Mensagens privadas</a>
-          <a href="/feed.html" role="menuitem">Feed social</a>
-          <a href="/events.html" class="room-events-link" role="menuitem">Eventos da comunidade</a>
-          <button type="button" data-room-action="room-info-open" role="menuitem">Configurações da sala</button>
-          <button type="button" data-room-action="leave-room" role="menuitem">Sair do chat</button>
+          <div class="room-menu-links">
+            <div class="room-options-divider" role="separator"></div>
+            <a href="/notifications.html" class="notification-link" role="menuitem">Notificações <span class="notification-badge hidden">0</span></a>
+            <a href="/feed.html" role="menuitem">Feed social</a>
+            <a href="/events.html" class="room-events-link" role="menuitem">Eventos</a>
+            <a href="/admin.html" class="site-admin-link hidden" role="menuitem">Administração</a>
+          </div>
+          <div class="room-options-divider" role="separator"></div>
+          <button type="button" data-report-room class="room-menu-danger" role="menuitem">Denunciar comunidade</button>
+          <button type="button" data-room-action="leave-room" class="room-menu-danger" role="menuitem">Sair do chat</button>
         </div>
       </div>
     </header>
@@ -232,7 +243,6 @@
     <div class="container">
       <main class="chat-area">
         <section id="community-tools" class="community-tools" aria-label="Recursos da comunidade">
-          <div class="community-tool-tabs"><button type="button" data-community-tab="pins">📌 Fixadas</button><button type="button" data-community-tab="polls">◉ Enquetes</button><button type="button" data-community-tab="search">⌕ Buscar</button></div>
           <div id="community-tool-panel" class="community-tool-panel hidden">
             <section id="community-pins" class="community-tool-section hidden"><h2>Mensagens fixadas</h2><div id="community-pin-list"></div><p id="community-pin-status" role="status"></p></section>
             <section id="community-polls" class="community-tool-section hidden"><h2>Enquetes</h2><form id="poll-create-form" class="poll-create-form"><label>Pergunta<input id="poll-question" maxlength="240" required placeholder="O que a comunidade acha?"></label><label>Opções, uma por linha<textarea id="poll-options" rows="3" placeholder="Opção 1&#10;Opção 2" required></textarea></label><label>Encerrar em<input id="poll-closes-at" type="datetime-local" required></label><label><input id="poll-multiple" type="checkbox"> Permitir várias escolhas</label><label><input id="poll-change" type="checkbox" checked> Permitir alterar voto</label><button type="submit">Criar enquete</button></form><p id="community-poll-status" role="status"></p><div id="community-poll-list"></div><button id="community-poll-more" type="button" class="hidden">Carregar mais enquetes</button></section>
@@ -497,7 +507,7 @@
     </div>
     <nav class="mobile-bottom-nav" aria-label="Navegação principal">
       <a href="/index.html" aria-current="page"><span aria-hidden="true">▤</span><small>Chats</small></a>
-      <a href="/index.html#communities"><span aria-hidden="true">◎</span><small>Comunidades</small></a>
+      <a href="/direct.html"><span aria-hidden="true">✉</span><small>Mensagens</small></a>
       <button type="button" id="mobile-projections-tab" aria-expanded="false"><span aria-hidden="true">▣</span><small>Projeções</small></button>
       <a href="/perfil.html"><span aria-hidden="true">◉</span><small>Perfil</small></a>
     </nav>

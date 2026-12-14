@@ -4,7 +4,7 @@
 import state from './state.js';
 import dom from './dom.js';
 import { playSound, soundOn, setSound } from './chat-sound.js?v=1';
-import { replyToId, clearReply, seedMediaUrl } from './chat-rich.js?v=13';
+import { replyToId, clearReply, seedMediaUrl } from './chat-rich.js?v=14';
 
 const $ = id => document.getElementById(id);
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];

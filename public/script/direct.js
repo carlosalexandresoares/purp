@@ -1,7 +1,7 @@
 import { initDirectMedia } from './direct-media.js?v=1';
 import { soundOn, setSound, playSound } from './chat-sound.js?v=1';
 import { watchDaySeparators } from './day-separators.js?v=1';
-import { openForward, inlineEdit, messageFlags, canEdit } from './message-tools.js?v=1';
+import { openForward, inlineEdit, messageFlags, canEdit, openActionMenu, bindMessageMenu } from './message-tools.js?v=2';
 
 const $ = id => document.getElementById(id);
 const token = localStorage.getItem('authToken');
@@ -184,20 +184,37 @@ function buildMessage(message) {
   if (message.createdAt) element.dataset.createdAt = message.createdAt;
   const mine = message.senderId === currentUser.id; element.classList.toggle('mine', mine);
   element.classList.toggle('pending', Boolean(message.pending)); element.classList.toggle('failed', Boolean(message.failed));
+  // Mesmo formato das mensagens da sala: avatar, nome, horário e o botão ⋯ que abre o menu.
   const meta = document.createElement('div'); meta.className = 'dm-message-meta';
-  const name = document.createElement('strong'); name.textContent = message.sender.username;
-  const date = document.createElement('time'); date.textContent = time(message.createdAt);
-  meta.append(name, date);
+  const face = document.createElement('span'); face.className = 'dm-msg-avatar';
+  if (message.sender.avatar) { const image = document.createElement('img'); image.src = message.sender.avatar; image.alt = ''; face.append(image); }
+  else face.textContent = (message.sender.username || '?').slice(0, 1).toUpperCase();
+  const frame = mine ? currentUser.frame : selected?.other?.frame;
+  const name = document.createElement('a'); name.className = 'dm-msg-name'; name.textContent = message.sender.username;
+  name.href = `/perfil.html?id=${encodeURIComponent(message.senderId)}`;
+  const date = document.createElement('time'); date.className = 'dm-msg-time'; date.textContent = time(message.createdAt);
+  if (message.createdAt) date.title = new Date(message.createdAt).toLocaleString('pt-BR');
+  meta.append(frame && window.PurpFrames ? window.PurpFrames.frameAvatar(face, frame) : face, name, date);
   if (!message.deletedAt) meta.append(messageFlags({ edited: Boolean(message.editedAt), forwarded: message.forwarded }));
   if (message.expiresAt && !message.deletedAt) {
     const timer = document.createElement('span'); timer.className = 'pt-flag'; timer.textContent = '⏱';
     timer.title = `Some em ${new Date(message.expiresAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}`;
     meta.append(timer);
   }
+  const menuButton = !message.deletedAt && !message.pending && !message.failed ? document.createElement('button') : null;
+  if (menuButton) { menuButton.type = 'button'; menuButton.className = 'dm-menu-button'; menuButton.textContent = '⋯';
+    menuButton.setAttribute('aria-label', 'Ações da mensagem'); menuButton.setAttribute('aria-haspopup', 'menu'); meta.append(menuButton); }
   if (mine && !message.deletedAt) meta.append(tickElement(message));
   element.append(meta);
-  if (message.replyTo) { const quote = document.createElement('small'); quote.className = 'dm-quote'; quote.textContent = `↳ ${message.replyTo.deletedAt ? 'Mensagem excluída' : message.replyTo.content || readableType(message.replyTo)}`;
-    if (message.replyTo.id) quote.addEventListener('click', () => $('dm-messages').querySelector(`[data-id="${CSS.escape(message.replyTo.id)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+  if (message.replyTo) { const quote = document.createElement('button'); quote.type = 'button'; quote.className = 'dm-quote';
+    const who = document.createElement('strong'); who.textContent = message.replyTo.sender?.username || 'Mensagem anterior';
+    const preview = document.createElement('span'); preview.textContent = message.replyTo.deletedAt ? 'Mensagem excluída' : message.replyTo.content || readableType(message.replyTo);
+    quote.append(who, preview);
+    if (message.replyTo.id) quote.addEventListener('click', () => {
+      const target = $('dm-messages').querySelector(`[data-id="${CSS.escape(message.replyTo.id)}"]`);
+      target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      target?.classList.add('highlight-original'); setTimeout(() => target?.classList.remove('highlight-original'), 2200);
+    });
     element.append(quote); }
   if (message.deletedAt) { const deleted = document.createElement('i'); deleted.textContent = 'Mensagem excluída'; element.append(deleted); }
   else if (message.type === 'TEXT') { const text = document.createElement('p'); text.className = 'dm-text'; text.textContent = message.content; element.append(text); }
@@ -218,37 +235,47 @@ function buildMessage(message) {
     const discard = document.createElement('button'); discard.type = 'button'; discard.className = 'dm-retry'; discard.textContent = 'Descartar';
     discard.addEventListener('click', () => { messages.delete(keyOf(message)); element.remove(); });
     element.append(retryButton, discard);
-  } else if (!message.deletedAt && !message.pending) {
-    const actions = document.createElement('div'); actions.className = 'dm-message-actions';
-    const respond = document.createElement('button'); respond.type = 'button'; respond.textContent = 'Responder'; respond.addEventListener('click', () => setReply(message)); actions.append(respond);
-    if (canEdit(message, mine)) {
-      const edit = document.createElement('button'); edit.type = 'button'; edit.textContent = 'Editar';
-      edit.addEventListener('click', () => inlineEdit(element.querySelector('.dm-text'), message.content, 2000, async text => {
-        await request(`/messages/${message.id}`, { method: 'PATCH', body: JSON.stringify({ content: text }) });
-      }));
-      actions.append(edit);
-    }
-    if (message.type === 'TEXT') {
-      const forward = document.createElement('button'); forward.type = 'button'; forward.textContent = 'Encaminhar';
-      forward.addEventListener('click', () => openForward({ kind: 'direct', id: message.id }, message.content));
-      actions.append(forward);
-    }
-    for (const emoji of ['❤️', '😂', '👍']) {
-      const react = document.createElement('button'); react.type = 'button'; react.textContent = emoji;
-      const own = message.reactions?.find(item => item.userId === currentUser.id)?.emoji === emoji;
-      react.classList.toggle('active', own);
-      react.addEventListener('click', async () => { try { await request(`/messages/${message.id}/reaction`, { method: 'PUT', body: JSON.stringify({ emoji: own ? null : emoji }) }); } catch (error) { status(error.message); } });
-      actions.append(react);
-    }
-    if (mine) { const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Excluir';
-      remove.addEventListener('click', async () => { if (!confirm('Excluir esta mensagem para os dois?')) return; try { await request(`/messages/${message.id}`, { method: 'DELETE' }); } catch (error) { status(error.message); } }); actions.append(remove); }
-    element.append(actions);
   }
-  if (message.reactions?.length) { const reactions = document.createElement('small'); reactions.className = 'dm-reactions'; reactions.textContent = message.reactions.map(item => item.emoji).join(' '); element.append(reactions); }
+  if (message.reactions?.length && !message.deletedAt) {
+    const group = document.createElement('div'); group.className = 'dm-reactions';
+    const counts = new Map();
+    for (const item of message.reactions) counts.set(item.emoji, (counts.get(item.emoji) || 0) + 1);
+    const ownEmoji = message.reactions.find(item => item.userId === currentUser.id)?.emoji;
+    for (const [emoji, count] of counts) {
+      const chip = document.createElement('button'); chip.type = 'button'; chip.textContent = `${emoji} ${count}`;
+      chip.classList.toggle('active', emoji === ownEmoji);
+      chip.setAttribute('aria-label', emoji === ownEmoji ? `Remover sua reação ${emoji}` : `Reagir com ${emoji}`);
+      chip.addEventListener('click', () => reactTo(message, emoji === ownEmoji ? null : emoji));
+      group.append(chip);
+    }
+    element.append(group);
+  }
+  if (menuButton) bindMessageMenu(element, menuButton, options => openMessageMenu(element, messages.get(keyOf(message)) || message, options));
   let touchX = null;
   element.addEventListener('touchstart', event => { touchX = event.touches[0]?.clientX; }, { passive: true });
   element.addEventListener('touchend', event => { if (touchX !== null && event.changedTouches[0].clientX - touchX > 65 && !message.deletedAt && !message.pending && !message.failed) setReply(message); touchX = null; });
   return element;
+}
+async function reactTo(message, emoji) {
+  try { await request(`/messages/${message.id}/reaction`, { method: 'PUT', body: JSON.stringify({ emoji }) }); }
+  catch (error) { status(error.message); }
+}
+// Mesmo menu da sala: reações em cima, ações no meio e apagar em vermelho.
+function openMessageMenu(element, message, { anchor, point } = {}) {
+  const mine = message.senderId === currentUser.id;
+  const items = [{ icon: 'reply', label: 'Responder', run: () => setReply(message) }];
+  if (message.type === 'TEXT') items.push({ icon: 'copy', label: 'Copiar texto', run: () => navigator.clipboard.writeText(message.content).catch(() => {}) });
+  if (canEdit(message, mine)) items.push({ icon: 'edit', label: 'Editar', run: () => inlineEdit(element.querySelector('.dm-text'), message.content, 2000, async text => {
+    await request(`/messages/${message.id}`, { method: 'PATCH', body: JSON.stringify({ content: text }) });
+  }) });
+  if (message.type === 'TEXT') items.push({ icon: 'forward', label: 'Encaminhar', run: () => openForward({ kind: 'direct', id: message.id }, message.content) });
+  if (mine) items.push('separator', { icon: 'trash', label: 'Apagar para os dois', danger: true, run: async () => {
+    if (!confirm('Apagar esta mensagem para os dois?')) return;
+    try { await request(`/messages/${message.id}`, { method: 'DELETE' }); } catch (error) { status(error.message); }
+  } });
+  const current = message.reactions?.find(item => item.userId === currentUser.id)?.emoji || null;
+  openActionMenu({ owner: element, anchor, point, scrollParent: $('dm-messages'), items,
+    reactions: { current, pick: emoji => reactTo(message, emoji) } });
 }
 // Foto de visualização única: quem recebe abre uma vez em tela cheia; depois fica só o aviso.
 function viewOnceElement(message, mine) {
