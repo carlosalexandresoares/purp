@@ -2,7 +2,6 @@ const token = localStorage.getItem('authToken');
 if (!token) location.replace('/login.html');
 const $ = id => document.getElementById(id);
 let overview = null;
-let historyCursor = null;
 
 async function request(path, options = {}) {
   const response = await fetch(path, { ...options, headers: { Authorization: `Bearer ${token}`,
@@ -188,25 +187,6 @@ function renderInventory(inventory) {
   }
 }
 
-function appendHistory(transactions, reset = false) {
-  const list = $('coin-history'); if (reset) list.replaceChildren();
-  const reasonLabels = { MISSION: 'Missão coletada', ACHIEVEMENT: 'Conquista coletada', PURCHASE: 'Item adquirido',
-    GIFT: 'Presente enviado', SEASON: 'Recompensa da temporada', STREAK_BONUS: 'Bônus de sequência de check-in' };
-  for (const row of transactions) {
-    const article = element('article', '', 'game-transaction');
-    const label = document.createElement('div');
-    label.append(element('span', reasonLabels[row.reason] || row.reason),
-      element('small', new Date(row.createdAt).toLocaleString('pt-BR')));
-    const amount = element('strong', `${row.amount > 0 ? '+' : ''}${row.amount}`);
-    if (row.amount < 0) amount.classList.add('negative');
-    amount.title = `Saldo após a operação: ${row.balanceAfter}`;
-    article.append(label, amount); list.append(article);
-  }
-  if (!list.childElementCount) list.append(element('p', 'Nenhuma transação ainda.'));
-  historyCursor = transactions.length === 20 ? transactions.at(-1).id : null;
-  $('history-more').classList.toggle('hidden', !historyCursor);
-}
-
 async function loadOverview() {
   $('game-status').textContent = 'Atualizando sua jornada...';
   try {
@@ -216,7 +196,6 @@ async function loadOverview() {
     renderShop(overview.catalog); renderInventory(overview.inventory);
     rememberAppTheme(overview.inventory);
     void loadSeason();
-    appendHistory(overview.transactions, true);
     $('game-status').textContent = '';
   } catch (error) { $('game-status').textContent = error.message; }
 }
@@ -241,16 +220,25 @@ async function loadSeason() {
   } catch (error) { $('season-summary').textContent = error.message; }
 }
 
-$('history-more').addEventListener('click', async () => {
-  if (!historyCursor) return;
-  const button = $('history-more'); button.disabled = true;
-  try {
-    const data = await request(`/api/gamification/ledger?cursor=${encodeURIComponent(historyCursor)}`);
-    appendHistory(data.transactions); historyCursor = data.nextCursor;
-    button.classList.toggle('hidden', !historyCursor);
-  } catch (error) { $('game-status').textContent = error.message; }
-  finally { button.disabled = false; }
+// Cada parte (temporada, missões, conquistas, loja, inventário) é uma aba própria: só a escolhida aparece.
+const SECTIONS = ['season', 'missions', 'achievements', 'shop', 'inventory'];
+function showSection(id, scroll = false) {
+  const current = SECTIONS.includes(id) ? id : 'season';
+  for (const section of SECTIONS) $(section).hidden = section !== current;
+  for (const link of document.querySelectorAll('.game-section-nav a')) {
+    if (link.getAttribute('href') === `#${current}`) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
+  }
+  if (scroll) document.querySelector('.game-section-nav')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+document.querySelector('.game-section-nav')?.addEventListener('click', event => {
+  const link = event.target.closest('a[href^="#"]'); if (!link) return;
+  event.preventDefault();
+  const id = link.getAttribute('href').slice(1);
+  history.replaceState(null, '', `#${id}`);
+  showSection(id, true);
 });
+window.addEventListener('hashchange', () => showSection(location.hash.slice(1)));
+showSection(location.hash.slice(1));
 if (token) {
   if (typeof io === 'function') window.ChatNotificationBadge?.attachSocket(io({ auth: { token } }));
   void loadOverview();

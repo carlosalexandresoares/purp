@@ -1,5 +1,28 @@
 # Aplicativos Purp
 
+## Beta 32: stories, modo claro e recompensas em abas (14/12/2026)
+
+**Stories**
+- **Fotos não abriam:** a foto era enviada, mas a checagem do endereço no armazenamento (`cloudinaryAsset` em `chatMedia.js`) não aceitava o tipo `story_image`. Por isso ela nunca abria ("Imagem indisponível"), não era apagada ao excluir o story ou quando ele vencia, e a limpeza de arquivos abandonados travava nela.
+- **Fotos de celular recusadas:** fotos com mais de 5 MB, em HEIC ou em outros formatos eram recusadas. Agora o app reduz a foto para no máximo 1920 px e a converte para JPEG antes de enviar. Numa foto de 13 MB, o envio caiu para cerca de 1 MB no pior caso, e o servidor guarda stories em até 1440×1920.
+- **Demora para aparecer:** o story publicado entra na fileira na hora, sem esperar outra busca no servidor.
+- **Foto de perfil saindo do círculo:** uma foto de perfil vertical esticava o círculo da fileira de stories para baixo. Agora fica dentro dele.
+- **Foto passando da moldura:** a foto do story agora cabe dentro do visualizador.
+- **Campo de resposta:** fica embaixo, não mais no meio da tela por cima do texto.
+
+**Modo claro:** muitas regras só existiam para o fundo escuro: texto lilás-claro, cartões quase pretos, bordas escuras e campos de formulário escuros. O motor de cores do `purpverse-shell.js` agora ajusta essas regras no modo claro: escurece o texto claro, clareia o fundo escuro e suaviza a borda escura. Ele trata texto e fundo da mesma regra em conjunto, para não deixar texto branco sobre fundo claro. Ficam de fora as regras já feitas para o modo claro e as áreas escuras de propósito (stories, vídeo, visualizadores). Os temas da loja escurecem um pouco mais os tons médios no modo claro. Medição de contraste em 9 telas, no computador e no celular: sem texto ilegível além de casos sobre capas e degradês, que foram conferidos nas capturas.
+
+**Recompensas:** Temporada, Missões, Conquistas, Loja e Inventário viraram abas separadas, e só a escolhida aparece (o endereço guarda a aba, por exemplo `gamification.html#shop`). O histórico de moedas saiu da tela.
+
+Android beta 32: 59181842 bytes, SHA-256 af9237d2b29f43aa6454270ecee552c2ef8a91a9e55611b1162e0b47089d3c23, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.25: 107326039 bytes, SHA-256 090b787b1f980dc0e3593abd01caf5a4eb0fa26acebb001d57a112c9e0f9a3b6, sem assinatura de código.
+
+**Testes**
+- Automatizados: 65 aprovados, 13 integrações opcionais ignoradas.
+- Integrações ao vivo contra um servidor local: na rodada conjunta, gamificação, moderação e notificações falharam e a do feed social travou por 3 minutos, com o banco lento naquele momento. Rodadas uma a uma, as quatro passaram.
+- O fluxo completo de story com foto foi conferido no Chrome.
+
+Publicação: [beta 32](https://github.com/carlosalexandresoares/purp/releases/tag/v0.1.0-beta.32).
+
 ## Beta 31: temas no app inteiro e efeitos de entrada (11/12/2026)
 
 **Temas do app** (Sakura, Oceano, Floresta, Pôr do sol, Meia-noite dourada) agora mudam todas as telas, no modo escuro e no claro. O `purpverse-shell.js` percorre as folhas de estilo da página (inclusive as carregadas depois) e troca os tons roxos, violeta, índigo e magenta e os fundos azul-marinho da marca pela cor do tema, em cores, degradês, bordas e sombras. As outras cores ficam: verde de online, vermelho de erro, dourado das moedas, cores de nível, de cargos e dos itens da loja. Ao trocar ou tirar o tema, as cores originais voltam sem recarregar a página. As regras antigas, que só redefiniam algumas variáveis e deixavam cartões escuros no modo claro, saíram. O mascote do Purp muda de cor com o tema (`/image/mascot/<tema>.png`) no menu, nos cabeçalhos, nas telas vazias, no ícone da aba e na prévia da loja.

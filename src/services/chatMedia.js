@@ -34,7 +34,7 @@ function localPath(key) {
   return path.join(localRoot, ...key.split('/'));
 }
 function cloudinaryAsset(key) {
-  const match = /^cloudinary:(image|raw):(webp|webm|ogg|wav|m4a|mp3):(chat\/(?:audio|sticker|wallpaper|direct_image|room_image)\/[a-zA-Z0-9_-]{1,64}\/[0-9a-f-]{36}(?:\.(?:webm|ogg|wav|m4a|mp3))?)$/.exec(key);
+  const match = /^cloudinary:(image|raw):(webp|webm|ogg|wav|m4a|mp3):(chat\/(?:audio|sticker|wallpaper|direct_image|room_image|story_image)\/[a-zA-Z0-9_-]{1,64}\/[0-9a-f-]{36}(?:\.(?:webm|ogg|wav|m4a|mp3))?)$/.exec(key);
   if (!match) throw problem('Arquivo inválido.');
   return { resourceType: match[1], format: match[2], publicId: match[3] };
 }
@@ -116,7 +116,8 @@ async function prepareImage(buffer, kind, crop = {}) {
     const y = Math.min(100, Math.max(0, Number(crop.y) || 50)) / 100;
     pipeline = pipeline.extract({ left: Math.round((info.width - size) * x), top: Math.round((info.height - size) * y), width: size, height: size })
       .resize(256, 256);
-  } else pipeline = pipeline.resize({ width: 1600, height: 1200, fit: 'inside', withoutEnlargement: true });
+  } else if (kind === 'STORY_IMAGE') pipeline = pipeline.resize({ width: 1440, height: 1920, fit: 'inside', withoutEnlargement: true });
+  else pipeline = pipeline.resize({ width: 1600, height: 1200, fit: 'inside', withoutEnlargement: true });
   return { buffer: await pipeline.webp({ quality: kind === 'STICKER' ? 88 : 80 }).toBuffer(), mimeType: 'image/webp', extension: 'webp' };
 }
 

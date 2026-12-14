@@ -136,7 +136,7 @@ html[data-theme="light"] .pt-role-badge { color: color-mix(in srgb, var(--role-c
 .st-item { display: grid; justify-items: center; gap: 6px; flex: none; width: 74px; padding: 0; border: 0; background: none; color: var(--pv-text); cursor: pointer; }
 .st-item small { overflow: hidden; max-width: 74px; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .st-avatar { position: relative; display: grid; place-items: center; width: var(--size, 56px); height: var(--size, 56px); flex: none; border-radius: 50%; background: var(--pv-elevated); color: var(--pv-text); font-weight: 800; }
-.st-avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.st-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; border-radius: 50%; object-fit: cover; }
 .st-item .st-avatar { outline: 3px solid transparent; outline-offset: 3px; background-clip: padding-box; box-shadow: 0 0 0 3px var(--pv-bg), 0 0 0 6px #f472b6; }
 .st-item:not(.st-add) .st-avatar { box-shadow: 0 0 0 3px var(--pv-bg), 0 0 0 6px var(--pv-vibrant); background-image: none; }
 .st-item.seen .st-avatar { box-shadow: 0 0 0 3px var(--pv-bg), 0 0 0 5px var(--pv-border); }
@@ -148,17 +148,17 @@ body.st-open { overflow: hidden; }
 .st-viewer { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; background: #000d; outline: none; }
 .st-frame { position: relative; display: grid; grid-template-rows: auto auto 1fr auto; width: min(420px, 100vw); height: min(760px, 100dvh); overflow: hidden; border-radius: 18px; background: #000; color: #fff; }
 @media (max-width: 480px) { .st-frame { border-radius: 0; } }
-.st-bars { z-index: 3; display: flex; gap: 4px; padding: 10px 10px 0; }
+.st-bars { grid-row: 1; z-index: 3; display: flex; gap: 4px; padding: 10px 10px 0; }
 .st-bar { flex: 1; height: 3px; overflow: hidden; border-radius: 2px; background: #ffffff55; }
 .st-bar i { display: block; width: 0; height: 100%; background: #fff; }
 .st-bar i.st-running { animation: st-progress var(--duration, 5s) linear forwards; }
 .st-viewer.paused .st-bar i.st-running { animation-play-state: paused; }
 @keyframes st-progress { to { width: 100%; } }
-.st-head { z-index: 3; display: flex; align-items: center; gap: 8px; padding: 10px 46px 10px 12px; }
+.st-head { grid-row: 2; z-index: 3; display: flex; align-items: center; gap: 8px; padding: 10px 46px 10px 12px; }
 .st-head small { color: #ddd; }
 .st-body { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 12px; padding: 70px 24px 90px; text-align: center; user-select: none; }
-.st-body.st-image { padding: 60px 0 80px; background: #000 !important; }
-.st-body img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.st-body.st-image { display: flex; align-items: center; justify-content: center; padding: 60px 0 80px; background: #000 !important; }
+.st-body img { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; max-width: 100%; max-height: 100%; object-fit: contain; }
 .st-text { margin: 0; font-size: clamp(20px, 5vw, 28px); font-weight: 800; line-height: 1.35; white-space: pre-wrap; word-break: break-word; text-shadow: 0 2px 10px #0006; }
 .st-caption { position: absolute; bottom: 86px; left: 12px; right: 12px; margin: 0; padding: 8px 12px; border-radius: 10px; background: #0009; font-size: 15px; }
 .st-bg-aurora { background: linear-gradient(160deg, #4c1d95, #db2777 60%, #f59e0b); }
@@ -170,7 +170,7 @@ body.st-open { overflow: hidden; }
 .st-nav { position: absolute; z-index: 2; top: 60px; bottom: 80px; width: 30%; border: 0; background: transparent; cursor: pointer; }
 .st-prev { left: 0; } .st-next { right: 0; }
 .st-close { position: absolute; z-index: 4; top: 18px; right: 10px; width: 34px; height: 34px; border: 0; border-radius: 50%; background: #0006; color: #fff; font-size: 22px; cursor: pointer; }
-.st-foot { z-index: 3; display: flex; gap: 8px; align-items: center; justify-content: center; padding: 12px; background: linear-gradient(transparent, #000a); }
+.st-foot { grid-row: 4; z-index: 3; display: flex; gap: 8px; align-items: center; justify-content: center; padding: 12px; background: linear-gradient(transparent, #000a); }
 .st-foot button { padding: 9px 14px; border: 0; border-radius: 999px; background: #ffffff22; color: #fff; font-weight: 700; cursor: pointer; }
 .st-foot .st-delete { background: #b91c1c99; }
 .st-reply { display: flex; flex: 1; gap: 6px; }
@@ -244,3 +244,21 @@ body.st-open { overflow: hidden; }
 .pt-frame-wrap .dm-online-dot { z-index: 3; }
 .message-avatar.frame-amethyst, .dm-row-avatar.frame-amethyst { box-shadow: 0 0 0 2px #c791ff, 0 0 10px #c38bff91; }
 .message-avatar.frame-ember, .dm-row-avatar.frame-ember { box-shadow: 0 0 0 2px #ffb067, 0 0 10px #ff8a5e91; }
+
+/* ---------- Modo claro: ajustes que a adaptação automática não resolve ---------- */
+/* Os botões do perfil ficam sobre a capa escura: continuam de vidro escuro com texto branco. */
+html[data-theme="light"] .profile-nav a, html[data-theme="light"] .profile-nav .pv-theme-toggle { border-color: #ffffff59; background: #0a0f1f59; color: #fff; }
+html[data-theme="light"] .profile-nav a span, html[data-theme="light"] .profile-nav .pv-theme-toggle span { color: #fff; }
+html[data-theme="light"] .xp-rank strong { color: var(--pv-text); }
+html[data-theme="light"] .xp-bar-label { color: #fff; text-shadow: 0 1px 3px #000c; }
+
+/* ---------- Recompensas em abas: temporada, missões, conquistas, loja e inventário ---------- */
+.game-section[hidden] { display: none !important; }
+.game-section-nav { position: sticky; z-index: 5; top: 8px; }
+html body .game-section-nav a[aria-current="page"] { border-color: transparent; background: var(--pv-primary, var(--pv-vibrant)); color: #fff; box-shadow: 0 6px 18px color-mix(in srgb, var(--pv-vibrant) 35%, transparent); }
+html body .game-section-nav a[aria-current="page"]:hover { background: var(--pv-primary, var(--pv-vibrant)); }
+.game-section-nav + .game-section, .game-section-nav ~ .game-section { margin-top: 18px; }
+@media (max-width: 560px) {
+  .game-section-nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .game-section-nav a { flex: 1 0 auto; }
+}

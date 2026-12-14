@@ -55,7 +55,7 @@
 
   // Estilos dos recursos novos (stories, temas, reações...) em todas as páginas.
   if (!document.querySelector('link[data-purp-extras]')) {
-    const extras = document.createElement('link'); extras.rel = 'stylesheet'; extras.href = '/style/purp-extras.css?v=3';
+    const extras = document.createElement('link'); extras.rel = 'stylesheet'; extras.href = '/style/purp-extras.css?v=4';
     extras.dataset.purpExtras = '1'; document.head.append(extras);
   }
 
@@ -122,25 +122,83 @@
     else s = Math.min(1, s * spec.sat);
     // Amarelo, laranja e verde parecem mais claros que o roxo: escurece os tons médios para o texto branco continuar legível.
     const bump = Math.max(0, 1 - Math.abs(l - 0.55) / 0.22);
-    l = Math.max(0, l - spec.dim * bump * (lightMode() ? 1.2 : 1));
+    // No modo claro o fundo é branco: os tons médios escurecem mais para o texto colorido continuar legível.
+    l = Math.max(0, l - (lightMode() ? spec.dim * 1.2 + 0.08 : spec.dim) * bump);
     return hslToHex(hue, s, l, color.a);
   }
   function recolorValue(value, spec) { return value.replace(COLOR, match => mapColor(match, spec)); }
 
-  function collect(rules, list) {
+  // Modo claro: muitas regras foram escritas só para o fundo escuro (texto lilás-claro, cartões quase pretos, bordas escuras).
+  // Nessas regras o texto claro escurece, o fundo escuro clareia e a borda escura suaviza. Regras feitas para o modo claro
+  // (html[data-theme="light"] ...) e áreas que são escuras de propósito (stories, vídeo, visualizadores) ficam como estão.
+  const LIGHT_SKIP = /data-theme|\.st-|youtube|video|player|pip|lightbox|viewer|backdrop|pt-entry|pt-theme-sample|tooltip|toast|frame|voice|screen-share|game-sample|pt-name|level-badge|lv-|xp-bar|profile-cover|banner|hero-visual|orbit|mini-player|dm-media|media-viewer/;
+  function lightColor(text, kind) {
+    const color = parseColor(text);
+    if (!color || color.a < 0.3) return text;
+    let { h, s, l } = color;
+    if (kind === 'field') {
+      if (l <= 0.6) return text;
+      l = Math.min(0.2, 0.16 + (1 - l) * 0.9); s = Math.min(s, 0.5);
+    } else if (kind === 'text') {
+      if (l <= 0.6 || l >= 0.965) return text;
+      l = Math.min(0.34, Math.max(0.16, 0.16 + (1 - l) * 0.9));
+    } else if (kind === 'bg') {
+      if (l >= 0.24 || l < 0.03) return text;
+      l = 0.985 - l * 0.5; s *= 0.7;
+    } else {
+      if (l >= 0.3 || l < 0.03) return text;
+      l = 0.84; s *= 0.6;
+    }
+    return hslToHex(h, s, l, color.a);
+  }
+  function lightKind(prop) {
+    if (prop === 'color' || prop === '-webkit-text-fill-color' || prop === 'caret-color' || prop === 'fill') return 'text';
+    if (prop.startsWith('background')) return 'bg';
+    if (prop.startsWith('border') || prop.startsWith('outline') || prop === 'column-rule-color') return 'border';
+    return null;
+  }
+  // Texto e fundo da mesma regra andam juntos: texto branco sobre fundo escuro próprio fica como está,
+  // e o texto só escurece se o fundo da própria regra também clareia (ou se a regra não tem fundo).
+  function lightAllowed(record) {
+    const kind = !record.prop.startsWith('--') && !LIGHT_SKIP.test(record.selector) ? lightKind(record.prop) : null;
+    if (!kind || !record.rule) return kind;
+    // Campos de formulário escuros com texto branco viram campos claros com texto escuro.
+    if (/input|textarea|select/.test(record.selector) && record.rule.bgL !== null && record.rule.bgL < 0.24) return kind === 'text' ? 'field' : kind;
+    const { bgL, fgL } = record.rule;
+    if (kind === 'text' && bgL !== null && (bgL >= 0.24 && bgL < 0.6 || bgL < 0.03)) return null;
+    if (kind === 'bg' && fgL !== null && fgL >= 0.95) return null;
+    return kind;
+  }
+  function transform(record) {
+    let value = record.value;
+    if (record.light === undefined) {
+      record.light = lightAllowed(record);
+      record.theme = !SKIP_SELECTOR.test(record.selector);
+    }
+    if (record.light && lightMode()) value = value.replace(COLOR, match => lightColor(match, record.light));
+    if (activeSpec && record.theme) value = recolorValue(value, activeSpec);
+    return value;
+  }
+  const engineOn = () => Boolean(activeSpec) || lightMode();
+
+  function collect(rules, list, parentSelector = '') {
     for (const rule of rules) {
       if (rule.styleSheet) { try { collectSheet(rule.styleSheet, list); } catch { /* outra origem */ } continue; }
-      if (rule.selectorText && SKIP_SELECTOR.test(rule.selectorText)) continue;
+      const selector = rule.selectorText || rule.name || rule.keyText && parentSelector || parentSelector;
       if (rule.style) {
+        let info = null;
+        const lightness = text => { const match = (text || '').match(COLOR); COLOR.lastIndex = 0; const color = match && parseColor(match[0]); return color && color.a >= 0.5 ? color.l : null; };
+        const ruleInfo = () => info || (info = { bgL: lightness(rule.style.getPropertyValue('background-color') || rule.style.getPropertyValue('background-image')),
+          fgL: lightness(rule.style.getPropertyValue('color')) });
         for (let index = 0; index < rule.style.length; index += 1) {
           const prop = rule.style[index];
           const value = rule.style.getPropertyValue(prop);
           if (!value || !COLOR.test(value)) { COLOR.lastIndex = 0; continue; }
           COLOR.lastIndex = 0;
-          list.push({ style: rule.style, prop, value, priority: rule.style.getPropertyPriority(prop) });
+          list.push({ style: rule.style, prop, value, priority: rule.style.getPropertyPriority(prop), selector, rule: ruleInfo() });
         }
       }
-      if (rule.cssRules && !(rule.name && SKIP_SELECTOR.test(rule.name))) collect(rule.cssRules, list);
+      if (rule.cssRules) collect(rule.cssRules, list, rule.name ? `@${rule.name}` : rule.selectorText || parentSelector);
     }
   }
   function collectSheet(sheet, list) {
@@ -153,7 +211,7 @@
   }
   function paint(list) {
     for (const record of list) {
-      const next = activeSpec ? recolorValue(record.value, activeSpec) : record.value;
+      const next = transform(record);
       if (record.style.getPropertyValue(record.prop) !== next) record.style.setProperty(record.prop, next, record.priority);
     }
   }
@@ -162,7 +220,7 @@
     for (const sheet of document.styleSheets) collectSheet(sheet, fresh);
     if (!fresh.length) return;
     records.push(...fresh);
-    if (activeSpec) paint(fresh);
+    if (engineOn()) paint(fresh);
   }
 
   const MASCOT = /\/image\/purp-mascot\.png|\/image\/mascot\/[a-z-]+\.png/;
@@ -183,7 +241,7 @@
     const changed = next !== activeTheme;
     activeTheme = next; activeSpec = THEME_SPECS[next] || null;
     document.documentElement.style.setProperty('--pv-logo', `url('${mascotUrl()}')`);
-    if (activeSpec) scanSheets();
+    if (engineOn()) scanSheets();
     if (changed) paint(records);
     swapMascots();
     const meta = document.querySelector('meta[name="theme-color"]');
@@ -191,20 +249,21 @@
   }
   // Folhas e imagens que chegam depois (CSS injetado, avatares, telas abertas pelo JavaScript).
   document.addEventListener('load', event => {
-    if (!activeSpec) return;
+    if (!engineOn()) return;
     if (event.target?.tagName === 'LINK' || event.target?.tagName === 'STYLE') scanSheets();
   }, true);
   new MutationObserver(mutations => {
-    if (!activeTheme) return;
     let sheets = false;
     for (const mutation of mutations) {
-      if (mutation.type === 'attributes') {
-        if (mutation.attributeName === 'data-theme' && mutation.target === document.documentElement) { paint(records); continue; }
-        swapMascots(mutation.target.parentNode || document); continue;
+      if (mutation.type === 'attributes' && mutation.attributeName === 'data-theme' && mutation.target === document.documentElement) {
+        scanSheets(); paint(records); continue;
       }
+      if (!engineOn()) continue;
+      if (mutation.type === 'attributes') { if (activeTheme) swapMascots(mutation.target.parentNode || document); continue; }
       for (const node of mutation.addedNodes) {
         if (node.nodeType !== 1) continue;
         if (node.tagName === 'STYLE' || node.tagName === 'LINK') sheets = true;
+        if (!activeTheme) continue;
         if (node.tagName === 'IMG' || node.tagName === 'LINK') swapMascots(node.parentNode || document);
         else if (node.firstElementChild) swapMascots(node);
       }
@@ -216,7 +275,7 @@
     applyAppTheme(theme);
   } };
   applyAppTheme((() => { try { return localStorage.getItem(appThemeKey); } catch { return null; } })() || '');
-  document.addEventListener('DOMContentLoaded', () => { if (activeSpec) { scanSheets(); swapMascots(); } });
+  document.addEventListener('DOMContentLoaded', () => { if (engineOn()) { scanSheets(); if (activeTheme) swapMascots(); } });
   function syncAccount() {
     const token = (() => { try { return localStorage.getItem('authToken'); } catch { return null; } })();
     if (!token || window !== window.top) return;

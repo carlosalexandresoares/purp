@@ -23,6 +23,32 @@
     else circle.textContent = (user.username || '?').slice(0, 1).toUpperCase();
     return circle;
   }
+  // Fotos de celular chegam com vários MB (ou em HEIC): reduz para no máximo 1920 px e converte para JPEG antes de enviar.
+  async function shrinkPhoto(file) {
+    const MAX = 1920;
+    let source = null; let cleanup = () => {};
+    try { source = await createImageBitmap(file, { imageOrientation: 'from-image' }); cleanup = () => source.close?.(); }
+    catch {
+      const url = URL.createObjectURL(file);
+      source = await new Promise((resolve, reject) => { const image = new Image(); image.onload = () => resolve(image); image.onerror = reject; image.src = url; })
+        .catch(() => null);
+      cleanup = () => URL.revokeObjectURL(url);
+    }
+    if (!source) {
+      if (['image/png', 'image/jpeg', 'image/webp'].includes(file.type) && file.size <= 5 * 1024 * 1024) return file;
+      throw new Error('Não foi possível abrir esta foto. Tente outra imagem (JPG, PNG ou WebP).');
+    }
+    try {
+      const width = source.naturalWidth || source.width; const height = source.naturalHeight || source.height;
+      const scale = Math.min(1, MAX / Math.max(width, height));
+      const canvas = document.createElement('canvas'); canvas.width = Math.max(1, Math.round(width * scale)); canvas.height = Math.max(1, Math.round(height * scale));
+      const context = canvas.getContext('2d'); context.fillStyle = '#000'; context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(source, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.86));
+      if (!blob) throw new Error('Não foi possível preparar a foto.');
+      return new File([blob], 'story.jpg', { type: 'image/jpeg' });
+    } finally { cleanup(); }
+  }
   const ago = value => {
     const minutes = Math.max(1, Math.round((Date.now() - new Date(value)) / 60000));
     return minutes < 60 ? `há ${minutes} min` : `há ${Math.round(minutes / 60)} h`;
@@ -172,7 +198,7 @@
       picker.append(button);
     }
     const photo = make('div', 'st-photo hidden');
-    const input = make('input'); input.type = 'file'; input.accept = 'image/png,image/jpeg,image/webp'; input.setAttribute('aria-label', 'Escolher foto');
+    const input = make('input'); input.type = 'file'; input.accept = 'image/*'; input.setAttribute('aria-label', 'Escolher foto');
     const image = make('img'); image.alt = 'Prévia da foto'; image.hidden = true;
     const caption = make('input'); caption.maxLength = 300; caption.placeholder = 'Legenda (opcional)'; caption.setAttribute('aria-label', 'Legenda');
     input.addEventListener('change', () => { file = input.files[0] || null; if (file) { image.src = URL.createObjectURL(file); image.hidden = false; } });
@@ -182,17 +208,20 @@
     textTab.addEventListener('click', () => { mode = 'TEXT'; textTab.classList.add('active'); photoTab.classList.remove('active'); preview.classList.remove('hidden'); picker.classList.remove('hidden'); photo.classList.add('hidden'); });
     photoTab.addEventListener('click', () => { mode = 'IMAGE'; photoTab.classList.add('active'); textTab.classList.remove('active'); preview.classList.add('hidden'); picker.classList.add('hidden'); photo.classList.remove('hidden'); });
     publish.addEventListener('click', async () => {
-      publish.disabled = true; status.textContent = 'Publicando…';
+      publish.disabled = true; status.textContent = 'Publicando…'; let created = null;
       try {
         if (mode === 'TEXT') {
           if (!text.value.trim()) throw new Error('Escreva algo para o story.');
-          await api('', { method: 'POST', body: JSON.stringify({ content: text.value.trim(), background }) });
+          created = (await api('', { method: 'POST', body: JSON.stringify({ content: text.value.trim(), background }) })).story;
         } else {
           if (!file) throw new Error('Escolha uma foto.');
-          const form = new FormData(); form.append('content', caption.value.trim()); form.append('file', file, file.name || 'story.png');
-          await api('/image', { method: 'POST', body: form });
+          status.textContent = 'Preparando a foto…';
+          const photoFile = await shrinkPhoto(file);
+          status.textContent = 'Publicando…';
+          const form = new FormData(); form.append('content', caption.value.trim()); form.append('file', photoFile, photoFile.name || 'story.jpg');
+          created = (await api('/image', { method: 'POST', body: form })).story;
         }
-        composer.close(); onDone?.();
+        composer.close(); onDone?.(created);
       } catch (error) { status.textContent = error.message; publish.disabled = false; }
     });
     composer.append(head, tabs, preview, picker, photo, status, publish);
@@ -201,12 +230,21 @@
   }
 
   /* ---------- Fileira de stories ---------- */
-  async function renderRow(container) {
-    let data;
-    try { data = await api('/feed'); } catch { container.hidden = true; return; }
+  async function renderRow(container, preset = null) {
+    let data = preset;
+    if (!data) {
+      try { [data] = await Promise.all([api('/feed'), currentUser().catch(() => null)]); } catch { container.hidden = true; return; }
+    }
     const user = await currentUser().catch(() => null);
     container.hidden = false; container.replaceChildren();
-    const refresh = () => renderRow(container);
+    // Story recém-publicado entra na fileira na hora, sem esperar outra busca no servidor.
+    const refresh = story => {
+      if (!story || !user) { renderRow(container); return; }
+      const groups = data.groups.slice(); let own = groups.find(group => group.user.id === user.id);
+      if (!own) { own = { user: { id: user.id, username: user.username, avatar: user.avatar }, stories: [], allSeen: true }; groups.unshift(own); }
+      own.stories = [...own.stories, { ...story, seen: true }];
+      renderRow(container, { ...data, groups, mine: true });
+    };
     const ownIndex = data.groups.findIndex(group => group.user.id === user?.id);
     // Primeiro item: o seu story (abre o seu) ou o botão de criar.
     const own = make('div', `st-own${ownIndex >= 0 ? ' has-story' : ''}`);
