@@ -1,5 +1,17 @@
 # Aplicativos Purp
 
+## Beta 37: envio de fotos no app do celular (14/12/2026)
+
+- **Fotos não saíam no app Android:** a sala e o privado enviam fotos com `XMLHttpRequest`, para mostrar a barra de progresso. O adaptador do app (`mobile/platform-runtime.js`) só redirecionava `fetch` para o servidor. Por isso o envio ia para o próprio celular e falhava com "Não foi possível enviar a imagem/o arquivo". Agora `XMLHttpRequest` para `/api/...` também vai ao servidor. O problema existia no app desde que o envio com progresso entrou; o site no navegador não era afetado.
+- **Fotos grandes recusadas:** fotos de celular com mais de 5 MB, ou em HEIC, eram recusadas na sala ("Envie imagens… de até 5 MB") e no privado ("A imagem é grande demais"). O novo `photo-prep.js` reduz a foto para no máximo 1920 px e a converte para JPEG antes do envio, como já acontecia nos stories. Fotos pequenas em PNG, JPEG ou WebP continuam indo como estão.
+- O seletor de arquivos dos chats agora aceita qualquer imagem do celular.
+
+Android beta 37: 59196329 bytes, SHA-256 1dcf4974620168a688de6da8223050f8d44b3e01c4d9c59ad112f26f6d1b0c9b, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.30: 107336038 bytes, SHA-256 e1ea93a074a5de909a20aa0cfdd4fbd54b451b30c3e1b67cf4603635721b0ebd, sem assinatura de código.
+
+**Testes**
+- Automatizados: 66 aprovados (novo teste do redirecionamento de `XMLHttpRequest` no adaptador), 13 integrações opcionais ignoradas.
+- O pacote `www` do app foi servido no Chrome em modo celular, apontando para o servidor publicado, com contas temporárias. Texto e uma foto de 13 MB foram enviados e confirmados na sala e no privado. Antes da correção, a foto ia para o próprio app e voltava 404.
+
 ## Beta 36: navegação nova no celular (14/12/2026)
 
 Só a versão de celular (telas de até 620 px) mudou. O computador continua igual.

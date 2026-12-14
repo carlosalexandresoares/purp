@@ -1,6 +1,7 @@
 import { initDirectMedia } from './direct-media.js?v=1';
 import { soundOn, setSound, playSound } from './chat-sound.js?v=1';
 import { watchDaySeparators } from './day-separators.js?v=1';
+import { preparePhoto } from './photo-prep.js?v=1';
 import { openForward, inlineEdit, messageFlags, canEdit, openActionMenu, bindMessageMenu } from './message-tools.js?v=2';
 
 const $ = id => document.getElementById(id);
@@ -486,10 +487,12 @@ function sendFile(file, type) {
   send({ type, file, fileName: file.name || (type === 'AUDIO' ? 'audio.webm' : 'imagem.png'),
     localUrl: URL.createObjectURL(file), uploading: true, progress: 0, viewOnce });
 }
-function sendFiles(files) {
-  const images = files.filter(file => IMAGE_TYPES.includes(file.type));
-  if (images.length < files.length) status('Somente imagens PNG, JPEG ou WEBP podem ser enviadas aqui.');
-  for (const file of images) sendFile(file, 'IMAGE');
+// Fotos do celular costumam passar de 5 MB ou vir em HEIC: são reduzidas e convertidas antes do envio.
+async function sendFiles(files) {
+  if (files.some(file => file.type && !file.type.startsWith('image/'))) status('Só é possível enviar imagens aqui.');
+  for (const original of files.filter(file => file.type.startsWith('image/') || !file.type)) {
+    try { sendFile(await preparePhoto(original), 'IMAGE'); } catch (error) { status(error.message); }
+  }
 }
 
 /* ---------- Visualização única e mensagens temporárias ---------- */

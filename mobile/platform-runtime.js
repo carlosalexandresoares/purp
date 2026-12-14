@@ -10,6 +10,18 @@
     }
     return originalFetch(input, options);
   };
+  // Envios com barra de progresso (fotos na sala e no privado) usam XMLHttpRequest, que o fetch acima não cobre.
+  if (typeof XMLHttpRequest === 'function') {
+    const originalOpen = XMLHttpRequest.prototype.open;
+    XMLHttpRequest.prototype.open = function open(method, url, ...rest) {
+      try {
+        const target = new URL(String(url), location.origin);
+        if (target.origin === location.origin && target.pathname.startsWith('/api/'))
+          url = backend + target.pathname + target.search;
+      } catch { /* endereço inválido: o navegador trata */ }
+      return originalOpen.call(this, method, url, ...rest);
+    };
+  }
   const routeMedia = node => {
     if (!node || !['IMG', 'AUDIO', 'VIDEO', 'SOURCE', 'A'].includes(node.tagName)) return;
     for (const name of ['src', 'href']) {

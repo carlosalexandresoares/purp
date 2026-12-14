@@ -9,7 +9,7 @@
   <script src="/socket.io/socket.io.js"></script>
   <script src="/script/notification-badge.js?v=3" defer></script>
   <script src="/script/avatar-frames.js?v=2"></script>
-  <script type="module" src="/script/direct.js?v=11"></script>
+  <script type="module" src="/script/direct.js?v=12"></script>
   <link rel="icon" type="image/png" href="/image/purp-mascot.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/image/app/apple-touch-icon.png">
@@ -56,7 +56,7 @@
         <button id="dm-more-messages" type="button" class="hidden">Carregar anteriores</button>
         <p id="dm-typing" role="status"></p>
         <div id="dm-reply" class="dm-reply hidden"><span id="dm-reply-label"></span><button id="dm-reply-cancel" type="button">×</button></div>
-        <form id="dm-compose" class="dm-compose"><button id="dm-sticker-open" type="button" aria-label="Enviar figurinha">▧</button><label class="dm-upload" aria-label="Enviar imagem">＋<input id="dm-image" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden></label><button id="dm-view-once" type="button" aria-pressed="false" aria-label="Próxima foto de visualização única" title="Próxima foto de visualização única">①</button><button id="dm-record" type="button" aria-label="Gravar áudio">🎙</button><textarea id="dm-input" rows="1" maxlength="2000" autocomplete="off" placeholder="Mensagem privada" aria-label="Mensagem"></textarea><button type="submit" aria-label="Enviar">➤</button></form>
+        <form id="dm-compose" class="dm-compose"><button id="dm-sticker-open" type="button" aria-label="Enviar figurinha">▧</button><label class="dm-upload" aria-label="Enviar imagem">＋<input id="dm-image" type="file" accept="image/*" multiple hidden></label><button id="dm-view-once" type="button" aria-pressed="false" aria-label="Próxima foto de visualização única" title="Próxima foto de visualização única">①</button><button id="dm-record" type="button" aria-label="Gravar áudio">🎙</button><textarea id="dm-input" rows="1" maxlength="2000" autocomplete="off" placeholder="Mensagem privada" aria-label="Mensagem"></textarea><button type="submit" aria-label="Enviar">➤</button></form>
         <p id="dm-chat-status" role="status"></p>
       </section>
     </main>

@@ -5,6 +5,7 @@ import state from './state.js';
 import dom from './dom.js';
 import { playSound, soundOn, setSound } from './chat-sound.js?v=1';
 import { replyToId, clearReply, seedMediaUrl } from './chat-rich.js?v=14';
+import { preparePhoto } from './photo-prep.js?v=1';
 
 const $ = id => document.getElementById(id);
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
@@ -192,11 +193,16 @@ export function sendText(text) {
   drafts.delete(state.roomId); saveDrafts(); stopTyping();
   deliver(temp);
 }
-function sendImages(files) {
+// Fotos do celular costumam passar de 5 MB ou vir em HEIC: são reduzidas e convertidas antes do envio.
+async function sendImages(files) {
   if (!state.roomId || !files.length) return;
-  const images = files.filter(file => IMAGE_TYPES.includes(file.type) && file.size <= MAX_IMAGE_BYTES);
-  if (images.length < files.length) window.alert('Envie imagens PNG, JPEG ou WEBP de até 5 MB.');
+  const images = [];
+  for (const original of files.filter(file => file.type.startsWith('image/') || !file.type)) {
+    try { images.push(await preparePhoto(original)); } catch (error) { window.alert(error.message); }
+  }
+  if (files.some(file => file.type && !file.type.startsWith('image/'))) window.alert('Só é possível enviar imagens aqui.');
   for (const file of images) {
+    if (!IMAGE_TYPES.includes(file.type) || file.size > MAX_IMAGE_BYTES) continue;
     const temp = makeTemp({ type: 'IMAGE', file, localUrl: URL.createObjectURL(file), uploading: true, progress: 0 });
     temps.set(temp.clientKey, temp); show(temp); clearReply();
     dom.messages.scrollTop = dom.messages.scrollHeight;
