@@ -6,6 +6,7 @@ html[data-app-theme="midnight-gold"] { --pt-glow-mix: 9%; }
 html[data-app-theme="sakura"] { --pv-logo: url('/image/mascot/sakura.png'); } html[data-app-theme="ocean"] { --pv-logo: url('/image/mascot/ocean.png'); }
 html[data-app-theme="forest"] { --pv-logo: url('/image/mascot/forest.png'); } html[data-app-theme="sunset"] { --pv-logo: url('/image/mascot/sunset.png'); }
 html[data-app-theme="midnight-gold"] { --pv-logo: url('/image/mascot/midnight-gold.png'); }
+html[data-app-theme="midnight-black"] { --pv-logo: url('/image/mascot/midnight-black.png'); --pt-glow-mix: 7%; }
 html[data-app-theme] .pv-sidebar, html[data-app-theme] .pv-mobile-nav { border-color: var(--pv-border); }
 html[data-app-theme] .pv-sidebar a[aria-current="page"], html[data-app-theme] .pv-mobile-nav a[aria-current="page"] { color: var(--pv-lilac); }
 .pt-theme-sample { display: flex; gap: 6px; padding: 12px; border-radius: 14px; background: var(--sample-bg); }
@@ -17,6 +18,7 @@ html[data-app-theme] .pv-sidebar a[aria-current="page"], html[data-app-theme] .p
 [data-app-theme-sample="ocean"] { --sample-bg: #06121f; --sample-surface: #0c1f33; --sample-border: #2c6a96; --sample-primary: #0369a1; --sample-vibrant: #38bdf8; }
 [data-app-theme-sample="forest"] { --sample-bg: #07140d; --sample-surface: #0f2418; --sample-border: #3b7a52; --sample-primary: #15803d; --sample-vibrant: #4ade80; }
 [data-app-theme-sample="sunset"] { --sample-bg: #1a0d08; --sample-surface: #2a150c; --sample-border: #a1502a; --sample-primary: #ea580c; --sample-vibrant: #fb923c; }
+[data-app-theme-sample="midnight-black"] { --sample-bg: #000; --sample-surface: #0d0e10; --sample-border: #3a3e46; --sample-primary: #4b5262; --sample-vibrant: #d5dae3; }
 [data-app-theme-sample="midnight-gold"] { --sample-bg: #050505; --sample-surface: #1c1a16; --sample-border: #7a6326; --sample-primary: #a16207; --sample-vibrant: #facc15; }
 
 /* ---------- Cor do nome (loja) ---------- */

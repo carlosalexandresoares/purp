@@ -55,7 +55,7 @@
 
   // Estilos dos recursos novos (stories, temas, reações...) em todas as páginas.
   if (!document.querySelector('link[data-purp-extras]')) {
-    const extras = document.createElement('link'); extras.rel = 'stylesheet'; extras.href = '/style/purp-extras.css?v=8';
+    const extras = document.createElement('link'); extras.rel = 'stylesheet'; extras.href = '/style/purp-extras.css?v=9';
     extras.dataset.purpExtras = '1'; document.head.append(extras);
   }
 
@@ -69,6 +69,8 @@
     forest: { hue: 146, spread: 0.22, sat: 0.92, dim: 0.13, meta: '#07140d' },
     sunset: { hue: 22, spread: 0.18, sat: 1, dim: 0.1, meta: '#1a0d08' },
     'midnight-gold': { hue: 43, spread: 0.08, sat: 1, dim: 0.16, darkSat: 0.16, meta: '#050505' },
+    // Preto absoluto (bom para AMOLED): fundos escurecem até quase preto e os destaques viram cinza-prata frio.
+    'midnight-black': { hue: 222, spread: 0.04, sat: 0.2, dim: 0.12, darkSat: 0.1, darkL: 0.45, meta: '#000000' },
   };
   const APP_THEMES = Object.keys(THEME_SPECS);
   const SKIP_SELECTOR = /danger|data-app-theme|pt-theme-sample|pt-entry|pt-name-|st-bg-|frame-(?:ember|amethyst)|theme-(?:night|aurora)/;
@@ -118,8 +120,10 @@
     if (h > 340 || h < (color.l < 0.32 ? 218 : color.s < 0.6 ? 221 : 232)) return text;
     let { s, l } = color;
     const hue = (spec.hue + (h - 280) * spec.spread + 360) % 360;
-    if (l < 0.22) s *= spec.darkSat ?? 0.85;
-    else s = Math.min(1, s * spec.sat);
+    if (l < 0.22) {
+      s *= spec.darkSat ?? 0.85;
+      if (spec.darkL && !lightMode()) l *= spec.darkL;
+    } else s = Math.min(1, s * spec.sat);
     // Amarelo, laranja e verde parecem mais claros que o roxo: escurece os tons médios para o texto branco continuar legível.
     const bump = Math.max(0, 1 - Math.abs(l - 0.55) / 0.22);
     // No modo claro o fundo é branco: os tons médios escurecem mais para o texto colorido continuar legível.

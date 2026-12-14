@@ -1,5 +1,17 @@
 # Aplicativos Purp
 
+## Beta 38: tema Meia-noite preta (14/12/2026)
+
+- **Novo tema na loja: Meia-noite preta** (épico, 45 moedas). Fundo preto absoluto, bom para telas AMOLED, com botões e destaques em cinza-prateado e o mascote em versão prateada. Ele vale para o site e para os apps inteiros, como os outros temas, e também funciona no modo claro (com detalhes em grafite).
+- O motor de temas ganhou a opção `darkL`, que escurece os fundos escuros do tema. Assim o preto fica preto de verdade, e não um azul-marinho escuro.
+- O item da loja vem da migração `20261214000000_midnight_black_theme`. Ele só aparece na loja depois que a migração for aplicada no banco de produção.
+
+Android beta 38: 59276473 bytes, SHA-256 3de453341848234a4406858eb5e4d8c91e5debf3fdaa9c66e32db688c3b39c46, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.31: 107414132 bytes, SHA-256 becf2cef0e2c22cab5b3b829c5e415ff434a8b720316fb47855db08b3b200199, sem assinatura de código.
+
+**Testes**
+- Automatizados: 66 aprovados.
+- O tema foi aplicado em 7 telas (início, feed, privado, perfil, loja, notificações e sala) no computador (1280 px), no celular (412 px) e no modo claro, sem erros de JavaScript. As capturas foram conferidas.
+
 ## Beta 37: envio de fotos no app do celular (14/12/2026)
 
 - **Fotos não saíam no app Android:** a sala e o privado enviam fotos com `XMLHttpRequest`, para mostrar a barra de progresso. O adaptador do app (`mobile/platform-runtime.js`) só redirecionava `fetch` para o servidor. Por isso o envio ia para o próprio celular e falhava com "Não foi possível enviar a imagem/o arquivo". Agora `XMLHttpRequest` para `/api/...` também vai ao servidor. O problema existia no app desde que o envio com progresso entrou; o site no navegador não era afetado.
