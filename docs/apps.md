@@ -1,5 +1,14 @@
 # Aplicativos Purp
 
+## Beta 45: janelas no meio da tela (16/12/2026)
+
+- **Aviso de atualização do app:** a janela "Atualização do Purp" abria grudada no topo da tela, por baixo da barra de status, em vez de no meio. O motivo era um ajuste geral do estilo ("* { margin: 0 }") que tirava a centralização automática das janelas.
+- **Outras janelas da tela de chats:** a ajuda da janela flutuante (PiP) tinha o mesmo problema. Agora todas as janelas que não definem a própria posição voltam a abrir centralizadas.
+
+Conferido medindo cada janela nas telas de chats, privado, perfil e feed, num tamanho de celular. Antes da correção, a de atualização e a da janela flutuante abriam no topo. Depois, todas ficam com o mesmo espaço em cima e embaixo.
+
+Android beta 45: 59310107 bytes, SHA-256 f98ff7abcf32b9634d9803d47e8696ca4cb37eae0e09afd5bffcd7a990e08250, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.38: 107430233 bytes, SHA-256 ad9cee59503b2f68766ad3d1adfcceb137a129208e7c3ef9810d5bb35a493974, sem assinatura de código. 67 testes automatizados aprovados; teste rápido do app Windows aprovado.
+
 ## Beta 44: app do Android não fica mais por baixo das barras do sistema (16/12/2026)
 
 - **Barra de status e barra de gestos:** no Android 15 ou mais novo, o app era desenhado atrás da barra de status (hora, bateria) e da barra de gestos. O cabeçalho das conversas ficava por baixo da hora, e a caixa de mensagem ficava por baixo da barra de gestos. O Capacitor 8 só desvia dessas barras quando cada página trata isso sozinha, e várias telas não tratavam. Agora o próprio Android afasta o app inteiro das barras (e do teclado), então nenhuma tela, janela ou menu fica por baixo delas. As barras ficam na cor escura do app, com ícones claros.

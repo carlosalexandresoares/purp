@@ -467,3 +467,7 @@ html[data-theme="light"] .pt-action-menu > button.pt-action-danger { color: #c02
   .app-screen .room-heading h1 { font-size: 18px; }
   .app-screen .container-chat { padding-top: 6px; padding-bottom: max(6px, env(safe-area-inset-bottom)); }
 }
+
+/* O reset "* { margin: 0 }" (base.css) tirava a centralização automática das janelas modais,
+   que abriam grudadas no topo. Sem especificidade: janelas com posição própria continuam como estão. */
+:where(dialog:modal) { margin: auto; }

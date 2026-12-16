@@ -5,7 +5,8 @@ if (Capacitor.getPlatform() === 'android') {
   const style = document.createElement('style');
   style.textContent = `
     .purp-update-dialog{border:1px solid #7146ad;border-radius:18px;background:#1b102d;color:#fff;
-      max-width:min(92vw,420px);padding:24px;box-shadow:0 24px 70px #000a;font:inherit}
+      max-width:min(92vw,420px);max-height:calc(100dvh - 32px);overflow:auto;padding:24px;
+      box-shadow:0 24px 70px #000a;font:inherit;box-sizing:border-box;margin:auto;inset:0}
     .purp-update-dialog::backdrop{background:#080312b8}
     .purp-update-dialog h2{margin:0 0 10px;font-size:1.35rem}
     .purp-update-dialog p{line-height:1.5;color:#ddd0f2}
