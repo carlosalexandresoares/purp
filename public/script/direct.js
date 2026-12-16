@@ -179,6 +179,20 @@ function setReply(message) {
 }
 function clearReply() { replyTo = null; $('dm-reply').classList.add('hidden'); }
 
+function openImageViewer(img) {
+  if (!img.src || document.querySelector('.image-viewer')) return;
+  const viewer = document.createElement('div'); viewer.className = 'image-viewer';
+  viewer.setAttribute('role', 'dialog'); viewer.setAttribute('aria-modal', 'true'); viewer.setAttribute('aria-label', 'Imagem ampliada'); viewer.tabIndex = -1;
+  const full = document.createElement('img'); full.src = img.src; full.alt = img.alt;
+  const closeButton = document.createElement('button'); closeButton.type = 'button'; closeButton.className = 'image-viewer-close';
+  closeButton.textContent = '✕'; closeButton.setAttribute('aria-label', 'Fechar imagem');
+  viewer.append(full, closeButton);
+  const onKey = event => { if (event.key === 'Escape') close(); };
+  const close = () => { viewer.remove(); document.removeEventListener('keydown', onKey); img.focus({ preventScroll: true }); };
+  viewer.addEventListener('click', close); document.addEventListener('keydown', onKey);
+  document.body.append(viewer); viewer.focus();
+}
+
 function buildMessage(message) {
   const element = document.createElement('article'); element.className = 'dm-message'; element.dataset.id = keyOf(message);
   if (message.clientKey) element.dataset.key = message.clientKey;
@@ -226,6 +240,13 @@ function buildMessage(message) {
     else file.alt = message.type === 'STICKER' ? 'Figurinha' : 'Imagem enviada';
     if (message.localUrl) file.src = message.localUrl;
     else if (message.mediaId) assetUrl(message.mediaId).then(url => { file.src = url; }).catch(() => { file.replaceWith(document.createTextNode('Anexo indisponível')); });
+    if (message.type === 'IMAGE') {
+      // Igual ao chat da sala: tocar na imagem abre em tela cheia.
+      file.classList.add('dm-zoomable'); file.tabIndex = 0; file.setAttribute('role', 'button');
+      file.setAttribute('aria-label', 'Abrir imagem em tela cheia');
+      file.addEventListener('click', () => openImageViewer(file));
+      file.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openImageViewer(file); } });
+    }
     element.append(file);
     if (message.uploading) { const bar = document.createElement('div'); bar.className = 'dm-progress';
       const fill = document.createElement('span'); fill.style.width = `${Math.round((message.progress || 0) * 100)}%`; bar.append(fill); element.append(bar); }

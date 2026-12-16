@@ -1,5 +1,11 @@
 # Aplicativos Purp
 
+## Beta 46: imagens do privado abrem em tela cheia (16/12/2026)
+
+- **Privado:** tocar numa imagem enviada no privado agora abre em tela cheia, como no chat da sala. Para fechar, toque em qualquer lugar, no botão ✕ ou aperte Esc. Figurinhas continuam pequenas. Fotos de visualização única seguem o fluxo próprio delas e ainda só podem ser vistas uma vez.
+
+Conferido num tamanho de celular: a imagem ocupa a largura da tela, fica centralizada e fecha pelos três jeitos. Android beta 46: 59310715 bytes, SHA-256 f48c181932ae5ac43a141963e896c12bd6ce0c502c50ea616361746f3ee9c557, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.39: 107430609 bytes, SHA-256 17eef3af46155eb30a2feafa177d2f9fbea70f7a239b5b79d5deb2c92b693c74, sem assinatura de código. 67 testes automatizados aprovados; teste rápido do app Windows aprovado.
+
 ## Beta 45: janelas no meio da tela (16/12/2026)
 
 - **Aviso de atualização do app:** a janela "Atualização do Purp" abria grudada no topo da tela, por baixo da barra de status, em vez de no meio. O motivo era um ajuste geral do estilo ("* { margin: 0 }") que tirava a centralização automática das janelas.
