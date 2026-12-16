@@ -1,5 +1,24 @@
 # Aplicativos Purp
 
+## Beta 43: telas certas em todos os tamanhos de celular (16/12/2026)
+
+Todas as telas do app foram conferidas em 10 tamanhos: de 280 px de largura (capa de celulares dobráveis) a 430 px (celulares grandes), e também com o celular deitado. O que foi corrigido:
+
+- **Feed:** a caixa "Compartilhe uma ideia" e o botão Publicar passavam da borda do cartão. Em celulares de até 320 px, a página inteira ficava maior que a tela e arrastava para o lado (o painel "Mais" aberto no feed também ficava cortado). Agora tudo cabe, e "Publicar em" desce para a linha de baixo quando falta espaço.
+- **Notificações:** os botões "Lida" e "Excluir" espremiam o texto, que quebrava sílaba por sílaba em celulares pequenos. Agora eles ficam embaixo do texto.
+- **Caixa de mensagem (salas e privado):** em celulares compactos os botões ficaram menores para sobrar espaço para o texto. Antes, "Mensagem privada" quebrava em quatro linhas. Nas telas mais estreitas, o campo de texto fica numa linha e os botões embaixo.
+- **Nomes nas mensagens das salas:** mensagens curtas cortavam o nome de quem enviou ("carla_mo…"). Agora o nome aparece inteiro.
+- **Cabeçalho do privado:** com nomes longos, o botão "Assistir juntos" era cortado. Agora o nome encolhe primeiro, e nas telas mais estreitas o botão vira um ícone ▶.
+- **Celular deitado:** o cabeçalho da sala ficou mais baixo (de ~115 px para ~68 px), sobrando mais espaço para as mensagens.
+
+Android beta 43: 59293219 bytes, SHA-256 d295b03caef70055f286809c2537a2b94e6e7251c3eeda350bacf202b5fbc7ab, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.36: 107429966 bytes, SHA-256 885e5d6f5c221b36708626d1e31507613113e7e00b9b5200257f8192f0974e14, sem assinatura de código.
+
+**Testes**
+- 67 testes automatizados aprovados.
+- O servidor rodou localmente com um banco de testes descartável, com contas, salas, mensagens, posts, conversas privadas e eventos de exemplo. Nada foi feito no banco de produção.
+- Cada tela, com e sem login (14 telas e estados), foi aberta como celular nos tamanhos 280×653, 320×568, 360×640, 360×800, 375×667, 390×844, 412×915, 430×932, 640×360 e 844×390. Uma verificação automática procurou elementos passando da tela ou da caixa onde estão, e as capturas foram revisadas. Depois das correções, nenhuma página passa da largura da tela.
+- Teste rápido do app Windows empacotado aprovado. Não testado em aparelhos físicos.
+
 ## Beta 42: barra de baixo flutuante no celular (16/12/2026)
 
 - **Barra nova:** a barra de baixo virou uma cápsula flutuante de vidro, só com ícones (Chats, Mensagens, Feed, Notificações e Mais). O item da tela atual fica num círculo destacado, e as notificações aparecem numa bolinha com o número. Os nomes continuam disponíveis para leitores de tela.

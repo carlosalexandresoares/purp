@@ -55,7 +55,7 @@
 
   // Estilos dos recursos novos (stories, temas, reações...) em todas as páginas.
   if (!document.querySelector('link[data-purp-extras]')) {
-    const extras = document.createElement('link'); extras.rel = 'stylesheet'; extras.href = '/style/purp-extras.css?v=11';
+    const extras = document.createElement('link'); extras.rel = 'stylesheet'; extras.href = '/style/purp-extras.css?v=12';
     extras.dataset.purpExtras = '1'; document.head.append(extras);
   }
 

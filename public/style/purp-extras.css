@@ -406,3 +406,64 @@ html[data-theme="light"] .pt-action-menu > button.pt-action-danger { color: #c02
   .app-screen .room-back-button:active { background: var(--pv-surface-2); }
   .room-options-menu :is(.room-menu-links, .room-menu-theme) { display: none !important; }
 }
+
+/* ================= Ajustes finos para celulares de todos os tamanhos ================= */
+@media (max-width: 620px) {
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  :is(img, video, iframe, canvas) { max-width: 100%; }
+  :is(input, select, textarea) { max-width: 100%; }
+
+  /* Feed: o formulário de publicação passava da borda do cartão (e da tela) em celulares estreitos. */
+  .feed-compose { grid-template-columns: minmax(0, 1fr); }
+  .feed-compose-actions { flex-wrap: wrap; }
+  .feed-compose-actions label { flex: 1 1 170px; min-width: 0; }
+  .feed-compose-actions select { flex: 1; min-width: 0; max-width: none; }
+  .feed-compose-actions button { flex: 1 0 auto; }
+
+  /* Notificações: "Lida" e "Excluir" descem para baixo do texto em vez de espremê-lo. */
+  .notification-row .notification-copy { flex: 1 1 calc(100% - 52px); }
+  .notification-row .row-actions { flex-direction: row; margin-left: 46px; }
+
+  /* Chat: mensagens curtas não cortam mais o nome de quem enviou. */
+  .app-screen .message:not(.sticker-message) { min-width: min(88%, 250px); }
+
+  /* Privado: o nome da pessoa encolhe primeiro; o botão "Assistir juntos" nunca é cortado. */
+  .dm-chat-header #dm-person { flex: 1 1 auto; min-width: 0; }
+  .dm-chat-header :is(#dm-media-toggle, #dm-more, #dm-back) { flex: none; }
+}
+@media (max-width: 360px) {
+  .app-screen .message:not(.sticker-message) { min-width: 88%; }
+  .app-screen .message-header { gap: 6px; }
+  .app-screen .message-avatar { width: 30px; height: 30px; font-size: 13px; }
+  .app-screen .message-menu-button { min-width: 30px; }
+  .dm-chat-header { gap: 8px; }
+}
+/* Nas telas mais estreitas o botão "Assistir juntos" vira só um ícone (o nome continua para leitores de tela). */
+@media (max-width: 340px) {
+  .dm-chat-header #dm-media-toggle { width: 38px; padding: 0; font-size: 0; }
+  .dm-chat-header #dm-media-toggle::before { content: "▶"; font-size: 15px; }
+}
+/* Celulares compactos: botões da caixa de mensagem menores para sobrar espaço para o texto. */
+@media (max-width: 380px) {
+  .dm-shell .dm-compose { gap: 4px; padding-inline: 6px; }
+  .dm-shell .dm-compose button, .dm-shell .dm-upload { width: 36px; height: 40px; }
+  .app-screen .composer-row { gap: 5px; }
+  .app-screen :is(.composer-icon, .composer-row #enviar) { width: 37px; height: 40px; }
+}
+/* Telas muito estreitas (capa de celulares dobráveis): o texto fica numa linha e os botões embaixo. */
+@media (max-width: 300px) {
+  .dm-shell .dm-compose, .app-screen .composer-row { flex-wrap: wrap; }
+  .dm-shell .dm-compose textarea { order: -1; flex: 1 1 100%; }
+  .app-screen .composer-row #chat-dig { order: -1; flex: 1 1 100%; width: auto; }
+  .dm-shell .dm-compose button[type="submit"], .app-screen .composer-row #enviar { margin-left: auto; }
+  .pv-msheet-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* Celular deitado: cabeçalho da sala mais baixo para sobrar espaço para as mensagens. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .app-screen .app-header { min-height: 0; padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: 6px; }
+  .app-screen .app-name { display: none; }
+  .app-screen .room-heading { grid-template-columns: 40px minmax(0, 1fr); grid-template-areas: "mascot title" "mascot stats"; column-gap: 9px; }
+  .app-screen .chat-room-mascot { width: 40px; height: 40px; border-radius: 12px; }
+  .app-screen .room-heading h1 { font-size: 18px; }
+  .app-screen .container-chat { padding-top: 6px; padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+}
