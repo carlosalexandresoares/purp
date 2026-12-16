@@ -55,7 +55,7 @@
 
   // Estilos dos recursos novos (stories, temas, reações...) em todas as páginas.
   if (!document.querySelector('link[data-purp-extras]')) {
-    const extras = document.createElement('link'); extras.rel = 'stylesheet'; extras.href = '/style/purp-extras.css?v=10';
+    const extras = document.createElement('link'); extras.rel = 'stylesheet'; extras.href = '/style/purp-extras.css?v=11';
     extras.dataset.purpExtras = '1'; document.head.append(extras);
   }
 
@@ -315,6 +315,7 @@
     download: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
     admin: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
     chevron: '<path d="m9 18 6-6-6-6"/>',
+    compose: '<path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M17.5 3.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4Z"/>',
   };
   const svgIcon = key => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[key]}</svg>`;
   // "mobile" marca o que aparece na barra de baixo do celular (cabem quatro).
@@ -444,7 +445,7 @@
       });
     });
   }
-  /* ---------- Celular: barra de baixo que se esconde ao rolar e painel "Mais" ---------- */
+  /* ---------- Celular: barra flutuante (encolhe ao rolar), botão de escrever e painel "Mais" ---------- */
   // As barras antigas de cada página ficam escondidas no celular pelo CSS; esta é a única.
   const destination = key => destinations.find(item => item.key === key);
   const MORE_KEYS = ['projections', 'events', 'rewards', 'profile'];
@@ -463,9 +464,23 @@
     if (MORE_KEYS.includes(activeKey())) more.setAttribute('aria-current', 'page');
     more.addEventListener('click', () => openSheet(more));
     nav.append(more);
-    document.body.append(nav);
+    // Ao encolher, fica só o item da tela atual (ou o primeiro, numa tela fora da barra).
+    (nav.querySelector('[aria-current="page"]') || nav.firstElementChild).classList.add('pv-mnav-keep');
+    const fab = composeButton();
+    document.body.append(nav, fab);
     document.body.classList.add('pv-has-mnav');
-    // Some ao rolar para baixo e volta ao rolar para cima (ou perto do topo).
+    const collapse = value => {
+      nav.classList.toggle('pv-mnav-collapsed', value);
+      document.body.classList.toggle('pv-mnav-is-collapsed', value);
+    };
+    // Encolhida, tocar na bolinha abre a barra de novo em vez de trocar de tela.
+    nav.addEventListener('click', event => {
+      if (!nav.classList.contains('pv-mnav-collapsed')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      collapse(false);
+    }, true);
+    // Encolhe ao rolar para baixo e volta ao rolar para cima (ou perto do topo).
     const last = new WeakMap();
     document.addEventListener('scroll', event => {
       const target = event.target === document ? document.scrollingElement : event.target;
@@ -475,8 +490,50 @@
       last.set(target, y);
       const delta = y - previous;
       if (Math.abs(delta) < 6) return;
-      nav.classList.toggle('pv-mnav-hidden', y > 40 && delta > 0);
+      collapse(y > 40 && delta > 0);
     }, { capture: true, passive: true });
+    if (location.hash === '#publicar') setTimeout(() => composeAction().run(), 300);
+  }
+
+  // O que o botão de escrever faz em cada tela; fora delas, leva para uma publicação nova no feed.
+  function composeAction() {
+    const createRoom = document.getElementById('show-create-room');
+    if (createRoom && document.body.classList.contains('rooms-mode'))
+      return { label: 'Criar chat', run: () => createRoom.click() };
+    const createEvent = document.getElementById('events-create-toggle');
+    if (createEvent && !createEvent.classList.contains('hidden')) return { label: 'Criar evento', run: () => {
+      const form = document.getElementById('events-create-form');
+      if (form?.classList.contains('hidden')) createEvent.click();
+      form?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      form?.querySelector('input, textarea')?.focus({ preventScroll: true });
+    } };
+    const people = document.getElementById('dm-search');
+    if (people) return { label: 'Nova conversa', run: () => {
+      people.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      people.focus();
+    } };
+    const post = document.getElementById('feed-content');
+    if (post) return { label: 'Nova publicação', run: () => {
+      post.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      post.focus({ preventScroll: true });
+    } };
+    return { label: 'Nova publicação', run: () => { location.href = '/feed.html#publicar'; } };
+  }
+  function composeButton() {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'pv-fab';
+    button.innerHTML = svgIcon('compose');
+    const sync = () => {
+      const { label } = composeAction();
+      button.setAttribute('aria-label', label);
+      button.title = label;
+    };
+    button.addEventListener('pointerenter', sync);
+    button.addEventListener('focus', sync);
+    button.addEventListener('click', () => composeAction().run());
+    sync();
+    return button;
   }
 
   function tile(href, key, label) {

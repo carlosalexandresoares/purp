@@ -339,25 +339,35 @@ html[data-theme="light"] .pt-action-menu > button.pt-action-danger { color: #c02
 }
 
 /* ================= Celular (até 620 px) ================= */
-.pv-mnav, .pv-msheet, .pv-msheet-backdrop, .room-back-button { display: none; }
+.pv-mnav, .pv-fab, .pv-msheet, .pv-msheet-backdrop, .room-back-button { display: none; }
 @media (max-width: 620px) {
   /* Uma única barra de baixo em todas as telas; as antigas de cada página saem. */
   .mobile-bottom-nav, .dm-bottom-nav, .notification-bottom-nav, .pv-mobile-nav { display: none !important; }
-  .pv-mnav { position: fixed; z-index: 60; inset: auto 0 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; height: calc(62px + env(safe-area-inset-bottom)); padding: 5px max(6px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(6px, env(safe-area-inset-left)); border-top: 1px solid var(--pv-border); background: color-mix(in srgb, var(--pv-surface) 92%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 -8px 24px #05010d40; transition: transform .22s ease, opacity .22s ease; }
-  .pv-mnav.pv-mnav-hidden { transform: translateY(calc(100% + 2px)); opacity: 0; pointer-events: none; }
-  .pv-mnav :is(a, button) { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; height: 52px; padding: 0; border: 0; border-radius: 14px; background: transparent; color: var(--pv-muted); font: inherit; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-  .pv-mnav small { max-width: 100%; overflow: hidden; font-size: 10.5px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-  .pv-mnav .pv-nav-icon { display: grid; place-items: center; width: 48px; height: 28px; border-radius: 14px; transition: background .15s; }
-  .pv-mnav [aria-current="page"] { color: var(--pv-text); }
-  .pv-mnav [aria-current="page"] .pv-nav-icon { background: color-mix(in srgb, var(--pv-vibrant) 26%, transparent); color: var(--pv-text); }
-  .pv-mnav [aria-current="page"] small { font-weight: 900; }
-  .pv-mnav :is(a, button):active .pv-nav-icon { transform: scale(.92); }
-  .pv-mnav .pv-nav-badge { top: -4px; right: 2px; }
-  body.pv-has-mnav { padding-bottom: calc(70px + env(safe-area-inset-bottom)) !important; }
+  /* Barra flutuante de vidro, só com ícones. Ao rolar para baixo encolhe para uma bolinha
+     com a tela atual, e o botão de escrever desce para o lado dela. */
+  .pv-mnav { --pv-mnav-h: 62px; position: fixed; z-index: 60; bottom: calc(10px + env(safe-area-inset-bottom)); left: max(12px, env(safe-area-inset-left)); display: flex; align-items: center; width: calc(100% - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right))); height: var(--pv-mnav-h); padding: 5px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--pv-text) 12%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--pv-surface) 62%, transparent); -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6); box-shadow: 0 10px 34px #05010d66; transition: width .32s cubic-bezier(.2, .8, .2, 1), padding .32s; }
+  .pv-mnav :is(a, button) { position: relative; flex: 1 1 0; display: grid; place-items: center; min-width: 0; height: 100%; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--pv-text); font: inherit; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: flex-grow .32s cubic-bezier(.2, .8, .2, 1), opacity .2s, background .15s; }
+  .pv-mnav small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .pv-mnav .pv-nav-icon { position: relative; display: grid; place-items: center; }
+  .pv-mnav .pv-nav-icon svg { width: 25px; height: 25px; }
+  .pv-mnav [aria-current="page"] { background: color-mix(in srgb, var(--pv-bg) 72%, transparent); }
+  .pv-mnav [aria-current="page"] svg { stroke-width: 2.5; }
+  html[data-theme="light"] .pv-mnav [aria-current="page"] { background: #2b164014; }
+  .pv-mnav :is(a, button):active .pv-nav-icon { transform: scale(.9); }
+  .pv-mnav .pv-nav-badge { top: -7px; right: -10px; min-width: 18px; height: 18px; padding: 0 5px; border: 2px solid var(--pv-surface); background: var(--pv-vibrant); font-size: 10px; line-height: 14px; }
+  .pv-mnav.pv-mnav-collapsed { width: var(--pv-mnav-h); padding: 0; }
+  .pv-mnav.pv-mnav-collapsed > :not(.pv-mnav-keep) { flex-grow: 0; opacity: 0; pointer-events: none; }
+  .pv-mnav.pv-mnav-collapsed > .pv-mnav-keep { background: transparent; }
+  .pv-fab { position: fixed; z-index: 61; right: max(14px, env(safe-area-inset-right)); bottom: calc(10px + 62px + 14px + env(safe-area-inset-bottom)); display: grid; place-items: center; width: 58px; height: 58px; padding: 0; border: 0; border-radius: 50%; background: #fff; color: #0f0a19; box-shadow: 0 8px 24px #05010d80; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: bottom .32s cubic-bezier(.2, .8, .2, 1), transform .15s; }
+  html[data-theme="light"] .pv-fab { background: var(--pv-primary); color: #fff; }
+  .pv-fab svg { width: 25px; height: 25px; }
+  .pv-fab:active { transform: scale(.92); }
+  body.pv-mnav-is-collapsed .pv-fab { bottom: calc(12px + env(safe-area-inset-bottom)); }
+  body.pv-has-mnav { padding-bottom: calc(84px + env(safe-area-inset-bottom)) !important; }
   /* Dentro de uma conversa a barra sai para dar espaço às mensagens e ao teclado. */
-  body.mobile-keyboard-open .pv-mnav, body.chat-shell:not(.rooms-mode) .pv-mnav, body:has(.dm-shell.chat-open) .pv-mnav { display: none; }
+  body.mobile-keyboard-open :is(.pv-mnav, .pv-fab), body.chat-shell:not(.rooms-mode) :is(.pv-mnav, .pv-fab), body:has(.dm-shell.chat-open) :is(.pv-mnav, .pv-fab) { display: none; }
   body.chat-shell:not(.rooms-mode).pv-has-mnav, body.pv-has-mnav:has(.dm-shell.chat-open) { padding-bottom: 0 !important; }
-  .dm-shell .dm-sidebar { height: calc(100dvh - 62px - env(safe-area-inset-bottom)); }
+  .dm-shell .dm-sidebar { height: calc(100dvh - 82px - env(safe-area-inset-bottom)); }
   .dm-shell.chat-open .dm-main { height: 100dvh; }
   /* O sino e o botão de tema do topo já estão na barra e no "Mais". */
   :is(.rooms-topbar, .feed-header, .events-topbar, .game-topbar, .profile-nav, .dm-brand, .notifications-header, .page-header) :is(.notification-link, .pv-theme-toggle) { display: none !important; }
@@ -389,7 +399,7 @@ html[data-theme="light"] .pt-action-menu > button.pt-action-danger { color: #c02
   .pv-msheet-theme .pv-theme-label::before { content: "Modo "; }
   .pv-msheet-legal { display: flex; justify-content: center; gap: 8px; margin: 0; color: var(--pv-muted); font-size: 12.5px; }
   .pv-msheet-legal a { padding: 6px 4px; color: var(--pv-muted); }
-  @media (prefers-reduced-motion: reduce) { .pv-mnav, .pv-msheet, .pv-msheet-backdrop { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .pv-mnav, .pv-mnav :is(a, button), .pv-fab, .pv-msheet, .pv-msheet-backdrop { transition: none; } }
 
   /* Sala: botão de voltar e menu ⋮ mais curto (links gerais já estão na barra). */
   .app-screen .room-back-button { display: grid; place-items: center; flex: none; width: 40px; height: 42px; margin-right: -4px; padding: 0; border: 0; border-radius: 12px; background: transparent; color: var(--pv-text); cursor: pointer; }

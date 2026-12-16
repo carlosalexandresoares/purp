@@ -1,5 +1,16 @@
 # Aplicativos Purp
 
+## Beta 42: barra de baixo flutuante no celular (16/12/2026)
+
+- **Barra nova:** a barra de baixo virou uma cápsula flutuante de vidro, só com ícones (Chats, Mensagens, Feed, Notificações e Mais). O item da tela atual fica num círculo destacado, e as notificações aparecem numa bolinha com o número. Os nomes continuam disponíveis para leitores de tela.
+- **Ao rolar:** rolando para baixo, a barra encolhe para uma bolinha com o ícone da tela atual, no canto esquerdo. Rolando para cima (ou voltando ao topo), ela abre de novo. Tocar na bolinha também abre a barra, sem trocar de tela.
+- **Botão de escrever:** um botão redondo no canto direito, acima da barra, que desce para o lado da bolinha quando a barra encolhe. Ele muda conforme a tela: na lista de chats cria um chat, em Mensagens abre a busca de pessoas, em Eventos abre "Criar evento" e no Feed vai para a caixa de publicação. Nas outras telas leva a uma publicação nova no feed.
+- Funciona nos temas escuro e claro. Dentro de uma conversa, a barra e o botão continuam escondidos.
+
+Android beta 42: 59291983 bytes, SHA-256 8c0f437f538d4217c89cb6b2b88878a8178b78f33a758b74d0fc85d3a10809d8, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.35: 107429101 bytes, SHA-256 ee4cd8d634756243eb9df30a9851191504e77d1b67086a22f541a8c344d4ece6, sem assinatura de código. No Windows a barra só aparece com a janela estreita.
+
+**Testes:** 67 testes automatizados aprovados. Em uma janela do tamanho de um celular (feed, chats, mensagens e eventos, temas escuro e claro): a barra encolhe ao rolar para baixo, abre ao rolar para cima e ao tocar na bolinha (sem trocar de página), e o botão de escrever acompanha. Teste rápido do app Windows empacotado aprovado. Não testado em aparelho.
+
 ## Beta 41: Twitch e lives do YouTube no assistir junto (16/12/2026)
 
 **O que dá para assistir junto agora** (na projeção da comunidade e no "Assistir juntos" do privado)

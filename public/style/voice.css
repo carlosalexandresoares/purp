@@ -52,7 +52,7 @@ body.voice-active .app-screen .messages { padding-bottom: 82px; }
   .voice-section { margin: 5px 8px; }
   .voice-section summary { padding: 7px 9px; font-size: 12px; }
   .voice-section-content { max-height: min(36dvh, 280px); }
-  .voice-dock { right: 7px; bottom: calc(62px + env(safe-area-inset-bottom)); left: 7px; width: auto; max-height: min(62dvh, 500px); padding: 8px; }
+  .voice-dock { right: 7px; bottom: calc(82px + env(safe-area-inset-bottom)); left: 7px; width: auto; max-height: min(62dvh, 500px); padding: 8px; }
   .voice-dock-head { gap: 5px; }
   .voice-dock-head button { padding: 7px; font-size: 11px; }
   body.mobile-keyboard-open .voice-dock { bottom: 4px; }
