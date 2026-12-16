@@ -140,7 +140,7 @@ async function openExternalPip() {
     pipIframe.addEventListener('load', pipFrameLoadHandler);
     pipMessageHandler = event => {
       if (event.source !== pipIframe?.contentWindow ||
-          !/^https:\/\/(?:www\.)?youtube(?:-nocookie)?\.com$/.test(event.origin)) return;
+          !/^https:\/\/(?:(?:www\.)?youtube(?:-nocookie)?\.com|player\.twitch\.tv)$/.test(event.origin)) return;
       receivedYouTubeMessage = true;
       // The YouTube iframe posts to its current parent. Keep the existing
       // YT.Player API listener in the opener receiving those state updates.

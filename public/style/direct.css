@@ -84,3 +84,7 @@ html[data-theme="light"] .dm-shell .dm-message.mine .dm-message-meta,html[data-t
 html[data-theme="light"] .dm-shell .dm-reply{border-top:1px solid var(--pv-border);background:var(--pv-surface-2);color:var(--pv-text)}
 html[data-theme="light"] .dm-shell .dm-reply button{color:var(--pv-text)}
 html[data-theme="light"] .dm-chat-header #dm-media-toggle{background:#7829c6;color:#fff}
+.dm-watch-mount{width:100%;height:100%}#dm-watch-time.live{color:#ff8fa3;font-weight:800;letter-spacing:.02em}
+
+/* A Twitch só toca se nada (nem sombra) cobrir o player. */
+body:has(.dm-watch-player:not(.hidden) .twitch-frame) :is(.dm-compose,.dm-bottom-nav){box-shadow:none!important}

@@ -1,14 +1,14 @@
 import state from "./state.js";
 import dom from "./dom.js";
 import { initializeProjectionUi, syncProjectionUi, onProjectionEnded } from './projection-ui.js';
-import { syncMiniPlayer, projectionFinished } from './mini-player.js?v=10';
+import { syncMiniPlayer, projectionFinished } from './mini-player.js?v=11';
 
 import {
   showElement,
   hideElement,
   setButtonLoading,
-  extractYouTubeId,
 } from "./utils.js";
+import { isTwitch, mediaTitle, parseMediaLink } from './media-source.js';
 
 import {
   applyVideoState,
@@ -17,7 +17,7 @@ import {
   stopPlayer,
   stopTimeUpdater,
   updatePlayerButton,
-} from "./youtube.js?v=12";
+} from "./youtube.js?v=13";
 
 function setLiveFormMessage(
   message,
@@ -361,13 +361,13 @@ function addVideoToPlaylist() {
   }
 
   const videoId =
-    extractYouTubeId(
+    parseMediaLink(
       dom.liveVideoLink.value
     );
 
   if (!videoId) {
     setLiveFormMessage(
-      "Cole um link válido do YouTube.",
+      "Cole um link do YouTube (vídeo ou live) ou da Twitch (canal ou vídeo).",
       "error"
     );
 
@@ -385,8 +385,8 @@ function addVideoToPlaylist() {
     {
       roomId: state.roomId,
       videoId,
-      title:
-        `Vídeo ${state.currentPlaylist.length + 1}`,
+      title: mediaTitle(videoId,
+        `Vídeo ${state.currentPlaylist.length + 1}`),
     },
     (response) => {
       setButtonLoading(
@@ -407,7 +407,9 @@ function addVideoToPlaylist() {
       dom.liveVideoLink.value = "";
 
       setLiveFormMessage(
-        "Vídeo adicionado à playlist.",
+        isTwitch(videoId)
+          ? "Adicionado. Canais +18 da Twitch só abrem para quem estiver logado na Twitch."
+          : "Vídeo adicionado à playlist.",
         "success"
       );
 

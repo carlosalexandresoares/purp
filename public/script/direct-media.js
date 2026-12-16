@@ -1,19 +1,8 @@
 const $ = id => document.getElementById(id);
 const nativeScreen = window.PurpNativeScreenShare || null;
 
-function youtubeId(value) {
-  try {
-    const url = new URL(value);
-    if (url.protocol !== 'https:') return null;
-    const host = url.hostname.toLowerCase();
-    let id = null;
-    if (host === 'youtu.be') id = url.pathname.slice(1).split('/')[0];
-    else if (['youtube.com', 'www.youtube.com', 'm.youtube.com'].includes(host))
-      id = url.pathname === '/watch' ? url.searchParams.get('v') :
-        url.pathname.match(/^\/(?:shorts|embed)\/([^/]+)/)?.[1];
-    return /^[a-zA-Z0-9_-]{11}$/.test(id || '') ? id : null;
-  } catch { return null; }
-}
+import { PlayerState, TwitchPlayer, isTwitch, jumpToLiveEdge, loadTwitch, parseMediaLink, playerIsLive }
+  from './media-source.js';
 
 function formatTime(value) {
   const total = Math.max(0, Math.floor(Number(value) || 0));
@@ -232,6 +221,15 @@ export function initDirectMedia(socket, getConversation) {
   function updateWatchUi() {
     $('dm-watch-toggle').textContent = watch?.playing ? 'Pausar' : 'Reproduzir';
     if (!player || !playerReady) return;
+    // Em live não existe "posição": a barra some e aparece AO VIVO.
+    const live = playerIsLive(player);
+    $('dm-watch-position').classList.toggle('hidden', live);
+    $('dm-watch-time').classList.toggle('live', live);
+    if (live) {
+      $('dm-watch-time').textContent = player.offline ? 'Canal offline' : '● AO VIVO';
+      $('dm-watch-sound').classList.toggle('hidden', !player.isMuted?.());
+      return;
+    }
     const duration = player.getDuration?.() || 0;
     const current = player.getCurrentTime?.() || 0;
     const range = $('dm-watch-position');
@@ -246,7 +244,7 @@ export function initDirectMedia(socket, getConversation) {
     autoplayTimer = setTimeout(() => {
       if (!player || !playerReady || !watch?.playing) return;
       const playerState = player.getPlayerState();
-      if (playerState === YT.PlayerState.PLAYING || playerState === YT.PlayerState.BUFFERING || player.isMuted()) return;
+      if (playerState === PlayerState.PLAYING || playerState === PlayerState.BUFFERING || player.isMuted()) return;
       player.mute(); player.playVideo();
       status('O navegador bloqueou o som automático. Toque em "Ativar som".');
       updateWatchUi();
@@ -258,8 +256,14 @@ export function initDirectMedia(socket, getConversation) {
     const expected = watchPosition();
     const duration = player.getDuration?.() || 0;
     const playerState = player.getPlayerState();
-    const buffering = playerState === YT.PlayerState.BUFFERING;
-    const playing = playerState === YT.PlayerState.PLAYING || buffering;
+    const buffering = playerState === PlayerState.BUFFERING;
+    const playing = playerState === PlayerState.PLAYING || buffering;
+    if (playerIsLive(player)) {
+      // Live: cada um no ponto ao vivo; só play e pausa são combinados.
+      if (watch.playing && !playing) { jumpToLiveEdge(player); player.playVideo(); checkAutoplay(); }
+      else if (!watch.playing && playing) player.pauseVideo();
+      return;
+    }
     if (duration && expected >= duration - 1) {
       if (!watch.playing && playing) player.pauseVideo();
       return;
@@ -267,7 +271,7 @@ export function initDirectMedia(socket, getConversation) {
     const difference = Math.abs((player.getCurrentTime?.() || 0) - expected);
     const tolerance = force ? 0.75 : buffering ? 6 : 1;
     // Em vídeo apenas carregado (sem tocar), seekTo faria o vídeo começar sozinho.
-    if (difference > tolerance && (watch.playing || playerState !== YT.PlayerState.CUED))
+    if (difference > tolerance && (watch.playing || playerState !== PlayerState.CUED))
       player.seekTo(expected, true);
     if (watch.playing && !playing) { player.playVideo(); checkAutoplay(); }
     else if (!watch.playing && playing) player.pauseVideo();
@@ -280,18 +284,28 @@ export function initDirectMedia(socket, getConversation) {
     panel(true);
     updateWatchUi();
     try {
-      await loadYouTube();
+      const twitch = isTwitch(watch.videoId);
+      // Trocar entre YouTube e Twitch exige outro player.
+      if (player && (player instanceof TwitchPlayer) !== twitch) destroyPlayer();
+      await (twitch ? loadTwitch() : loadYouTube());
       if (!watch || watch !== next || !conversationId) return;
       if (!player) {
         $('dm-watch-player').replaceChildren();
-        const mount = document.createElement('div'); $('dm-watch-player').append(mount);
+        const mount = document.createElement('div');
+        mount.className = 'dm-watch-mount';
+        $('dm-watch-player').append(mount);
         loadedId = watch.videoId;
-        player = new YT.Player(mount, { videoId: watch.videoId,
-          playerVars: { playsinline: 1, controls: 0, rel: 0, disablekb: 1, start: Math.floor(watchPosition()) },
-          events: {
-            onReady: () => { playerReady = true; syncWatch(true); updateWatchUi(); },
-            onStateChange: () => updateWatchUi(),
-          } });
+        const events = {
+          onReady: () => { playerReady = true; syncWatch(true); updateWatchUi(); },
+          onStateChange: () => updateWatchUi(),
+          onOffline: () => updateWatchUi(),
+        };
+        player = twitch
+          ? new TwitchPlayer(mount, { key: watch.videoId, autoplay: watch.playing, muted: false,
+            startSeconds: watchPosition(), events })
+          : new YT.Player(mount, { videoId: watch.videoId,
+            playerVars: { playsinline: 1, controls: 0, rel: 0, disablekb: 1, start: Math.floor(watchPosition()) },
+            events });
         watchTicks = 0;
         clearInterval(watchTimer);
         watchTimer = setInterval(() => {
@@ -423,9 +437,9 @@ export function initDirectMedia(socket, getConversation) {
   $('dm-media-close').addEventListener('click', () => panel(false));
   $('dm-watch-form').addEventListener('submit', async event => {
     event.preventDefault();
-    const videoId = youtubeId($('dm-watch-url').value);
-    if (!videoId) return status('Cole um link válido do YouTube.');
-    try { await emit('watch', { action: 'load', videoId }); status('Vídeo aberto para as duas pessoas.'); }
+    const videoId = parseMediaLink($('dm-watch-url').value);
+    if (!videoId) return status('Cole um link do YouTube (vídeo ou live) ou da Twitch (canal ou vídeo).');
+    try { await emit('watch', { action: 'load', videoId }); status(isTwitch(videoId) ? 'Twitch aberta para as duas pessoas. Canais +18 só abrem para quem estiver logado na Twitch.' : 'Vídeo aberto para as duas pessoas.'); }
     catch (error) { status(error.message); }
   });
   async function sendWatch(action, position) {

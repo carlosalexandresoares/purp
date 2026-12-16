@@ -1,4 +1,4 @@
-import { initDirectMedia } from './direct-media.js?v=2';
+import { initDirectMedia } from './direct-media.js?v=3';
 import { soundOn, setSound, playSound } from './chat-sound.js?v=1';
 import { watchDaySeparators } from './day-separators.js?v=1';
 import { preparePhoto } from './photo-prep.js?v=1';

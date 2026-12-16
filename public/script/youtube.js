@@ -1,10 +1,13 @@
 import state from "./state.js";
 import dom from "./dom.js";
-import { syncMiniPlayer, hideMiniPlayer, setPipResyncHandler, handleExternalPipError } from './mini-player.js?v=10';
+import { syncMiniPlayer, hideMiniPlayer, setPipResyncHandler, handleExternalPipError } from './mini-player.js?v=11';
+import { PlayerState, TwitchPlayer, describeMedia, isTwitch, jumpToLiveEdge, loadTwitch, playerIsLive } from './media-source.js';
 
 let apiPromise;
 let playerPromise;
 let playerHostMode = null;
+// "youtube" ou "twitch": qual player está montado no palco agora.
+let playerKind = null;
 let loadedVideoId = null;
 let syncReleaseTimer;
 let latestSnapshot = null;
@@ -38,24 +41,51 @@ function playerVisible() {
   return dom.youtubeContainer.classList.contains("active");
 }
 
-async function ensurePlayer() {
-  await loadYouTubeAPI();
+function teardownPlayer() {
+  stopTimeUpdater();
+  try { state.player?.destroy(); } catch { /* O player já foi removido. */ }
+  state.player = null;
+  state.playerReady = false;
+  loadedVideoId = null;
+  playerPromise = null;
+  playerKind = null;
+  // Recria o ponto de montagem do player (o do YouTube troca a div pelo iframe).
+  dom.youtubeStage.querySelectorAll("#youtube-frame").forEach(element => element.remove());
+  const frame = document.createElement("div");
+  frame.id = "youtube-frame";
+  dom.youtubeStage.prepend(frame);
+}
+
+function allowPlayerFeatures(iframe) {
+  if (!iframe) return;
+  const permissions = new Set((iframe.getAttribute('allow') || '').split(';').map(value => value.trim()).filter(Boolean));
+  permissions.add('picture-in-picture');
+  permissions.add('fullscreen');
+  permissions.add('autoplay');
+  iframe.setAttribute('allow', [...permissions].join('; '));
+  iframe.allowFullscreen = true;
+}
+
+async function ensurePlayer(videoId, autoplay = false) {
+  const kind = isTwitch(videoId) ? "twitch" : "youtube";
   const hostMode = Boolean(state.isLiveHost);
-  if (state.player && playerHostMode !== hostMode) {
-    stopTimeUpdater();
-    state.player.destroy();
-    state.player = null;
-    state.playerReady = false;
-    loadedVideoId = null;
-    playerPromise = null;
-    const frame = document.createElement("div");
-    frame.id = "youtube-frame";
-    dom.youtubeStage.prepend(frame);
-  }
+  if (state.player && (playerHostMode !== hostMode || playerKind !== kind)) teardownPlayer();
   if (state.playerReady && state.player) return;
   if (playerPromise) return playerPromise;
   playerHostMode = hostMode;
-  playerPromise = new Promise((resolve) => {
+  playerKind = kind;
+  dom.youtubeContainer.classList.toggle("twitch-mode", kind === "twitch");
+  playerPromise = (kind === "twitch" ? loadTwitch() : loadYouTubeAPI()).then(() => new Promise((resolve) => {
+    const onReady = () => {
+      allowPlayerFeatures(state.player.getIframe());
+      state.playerReady = true;
+      resolve();
+    };
+    if (kind === "twitch") {
+      state.player = new TwitchPlayer("youtube-frame", { key: videoId, autoplay, muted: true,
+        events: { onReady, onStateChange: handlePlayerStateChange } });
+      return;
+    }
     state.player = new YT.Player("youtube-frame", {
       width: "100%", height: "100%",
       playerVars: {
@@ -64,22 +94,16 @@ async function ensurePlayer() {
         mute: 1, playsinline: 1, origin: window.location.origin,
       },
       events: {
-        onReady: () => {
-          const iframe = state.player.getIframe();
-          const permissions = new Set((iframe.getAttribute('allow') || '').split(';').map(value => value.trim()).filter(Boolean));
-          permissions.add('picture-in-picture');
-          permissions.add('fullscreen');
-          iframe.setAttribute('allow', [...permissions].join('; '));
-          iframe.allowFullscreen = true;
-          state.playerReady = true;
-          resolve();
-        },
+        onReady,
         onStateChange: handlePlayerStateChange,
         onError: (event) => {
           if (!handleExternalPipError(event.data)) console.error("Erro do YouTube:", event.data);
         },
       },
     });
+  })).catch(error => {
+    playerPromise = null; playerKind = null;
+    console.error("Não foi possível carregar o player:", error);
   });
   return playerPromise;
 }
@@ -87,13 +111,13 @@ async function ensurePlayer() {
 function handlePlayerStateChange(event) {
   if (!state.playerReady || !state.player || !state.isLiveHost ||
       !state.liveActive || !state.socket.connected || !playerVisible() || state.isSyncing) return;
-  if (event.data === YT.PlayerState.PLAYING) {
+  if (event.data === PlayerState.PLAYING) {
     state.socket.emit("video-play", { roomId: state.roomId, currentTime: state.player.getCurrentTime() });
     startTimeUpdater();
-  } else if (event.data === YT.PlayerState.PAUSED) {
+  } else if (event.data === PlayerState.PAUSED) {
     stopTimeUpdater();
     state.socket.emit("video-pause", { roomId: state.roomId, currentTime: state.player.getCurrentTime() });
-  } else if (event.data === YT.PlayerState.ENDED) {
+  } else if (event.data === PlayerState.ENDED) {
     stopTimeUpdater();
     state.socket.emit("video-ended", { roomId: state.roomId });
   }
@@ -108,17 +132,20 @@ export async function loadVideo(videoId, options = {}) {
   dom.youtubeContainer.classList.add("active");
   updatePlayerButton();
   syncMiniPlayer();
-  await ensurePlayer();
+  await ensurePlayer(videoId, isPlaying);
   if (!state.liveActive || !state.playerReady) return;
   const pending = state.pendingVideoState;
   if (!pending) return;
+  // Se outra fonte (YouTube x Twitch) chegou enquanto o player carregava, monta o player certo.
+  if ((isTwitch(pending.videoId) ? "twitch" : "youtube") !== playerKind) return loadVideo(pending.videoId, pending);
   state.pendingVideoState = null;
   holdSync();
   try {
     loadedVideoId = pending.videoId;
     if (pending.isPlaying) {
-      state.player.loadVideoById({ videoId: pending.videoId,
-        startSeconds: pending.currentTime + (state.isLiveHost ? 0 : syncLatency) });
+      // Canal da Twitch começa sempre no ao vivo.
+      state.player.loadVideoById({ videoId: pending.videoId, startSeconds: describeMedia(pending.videoId).live ? 0 :
+        pending.currentTime + (state.isLiveHost ? 0 : syncLatency) });
       if (state.isLiveHost) startTimeUpdater();
     } else {
       stopTimeUpdater();
@@ -149,14 +176,20 @@ export function applyVideoState(videoState) {
       (videoState.isPlaying && !state.isLiveHost ? syncLatency : 0);
     const difference = Math.abs(state.player.getCurrentTime() - target);
     const playerState = state.player.getPlayerState();
-    const buffering = playerState === YT.PlayerState.BUFFERING;
-    const playing = playerState === YT.PlayerState.PLAYING || buffering;
+    const buffering = playerState === PlayerState.BUFFERING;
+    const playing = playerState === PlayerState.PLAYING || buffering;
+    // Em lives cada pessoa fica no "ao vivo" do próprio player: só play e pausa são sincronizados.
+    const live = playerIsLive(state.player);
     // Enquanto o vídeo carrega, pular de novo só reinicia o carregamento (e o atraso
     // aumenta). Só corrige durante o carregamento se a diferença for grande.
     const tolerance = buffering ? 6 : 1;
-    if (difference > tolerance || playing !== Boolean(videoState.isPlaying)) holdSync();
-    if (difference > tolerance) state.player.seekTo(target, true);
-    if (videoState.isPlaying && !playing) state.player.playVideo();
+    const seek = !live && difference > tolerance;
+    if (seek || playing !== Boolean(videoState.isPlaying)) holdSync();
+    if (seek) state.player.seekTo(target, true);
+    if (videoState.isPlaying && !playing) {
+      if (live) jumpToLiveEdge(state.player);
+      state.player.playVideo();
+    }
     if (!videoState.isPlaying && playing) state.player.pauseVideo();
     if (state.isLiveHost && videoState.force && videoState.isPlaying) startTimeUpdater();
   } catch (error) { console.error("Erro ao sincronizar vídeo:", error); }
@@ -167,8 +200,8 @@ export function startTimeUpdater() {
   if (!state.isLiveHost) return;
   state.timeUpdateInterval = window.setInterval(() => {
     if (!state.playerReady || !state.player || !state.liveActive ||
-        !state.socket.connected || !playerVisible() || state.isSyncing ||
-        state.player.getPlayerState() !== YT.PlayerState.PLAYING) return;
+        !state.socket.connected || !playerVisible() || state.isSyncing || playerIsLive(state.player) ||
+        state.player.getPlayerState() !== PlayerState.PLAYING) return;
     state.socket.emit("video-time-update", {
       roomId: state.roomId, currentTime: state.player.getCurrentTime(),
     });
@@ -234,7 +267,7 @@ export function initializeYouTube() {
     if (state.player.isMuted()) state.player.unMute();
     else state.player.mute();
     sessionStorage.setItem(soundPreferenceKey, state.player.isMuted() ? '0' : '1');
-    if (latestSnapshot?.isPlaying && state.player.getPlayerState() !== YT.PlayerState.PLAYING) state.player.playVideo();
+    if (latestSnapshot?.isPlaying && state.player.getPlayerState() !== PlayerState.PLAYING) state.player.playVideo();
     dom.viewerSound.textContent = state.player.isMuted() ? "Ativar som" : "Silenciar";
   });
   window.addEventListener("pagehide", () => { state.liveActive = false; stopTimeUpdater(); });

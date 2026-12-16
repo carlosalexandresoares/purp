@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>Mensagens privadas | Purp</title>
-  <link rel="stylesheet" href="/style/direct.css?v=8">
+  <link rel="stylesheet" href="/style/direct.css?v=9">
   <link rel="stylesheet" href="/style/notification-badge.css?v=1">
   <script src="/socket.io/socket.io.js"></script>
   <script src="/script/notification-badge.js?v=3" defer></script>
   <script src="/script/avatar-frames.js?v=2"></script>
-  <script type="module" src="/script/direct.js?v=13"></script>
+  <script type="module" src="/script/direct.js?v=14"></script>
   <link rel="icon" type="image/png" href="/image/purp-mascot.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/image/app/apple-touch-icon.png">
@@ -41,7 +41,7 @@
         <header class="dm-chat-header"><button type="button" id="dm-back" aria-label="Voltar às conversas">‹</button><a id="dm-person" href="#"></a><span id="dm-person-status"></span><button type="button" id="dm-media-toggle" aria-expanded="false">Assistir juntos</button><button type="button" id="dm-more" aria-label="Opções da conversa" aria-expanded="false">⋮</button></header>
         <section id="dm-media" class="dm-media hidden" aria-label="Assistir juntos e compartilhar tela">
           <div class="dm-media-head"><strong>Assistir juntos</strong><span id="dm-media-participants"></span><button type="button" id="dm-media-close" aria-label="Fechar painel">×</button></div>
-          <form id="dm-watch-form"><input id="dm-watch-url" type="url" placeholder="Cole um link do YouTube" aria-label="Link do YouTube"><button type="submit">Abrir vídeo</button></form>
+          <form id="dm-watch-form"><input id="dm-watch-url" type="text" inputmode="url" autocomplete="off" placeholder="Link do YouTube ou da Twitch (vídeo ou live)" aria-label="Link do YouTube ou da Twitch"><button type="submit">Abrir vídeo</button></form>
           <div id="dm-watch-player" class="dm-watch-player hidden"></div>
           <div id="dm-watch-controls" class="dm-watch-controls hidden"><button type="button" id="dm-watch-toggle">Reproduzir</button><input id="dm-watch-position" type="range" min="0" max="0" step="1" value="0" aria-label="Posição do vídeo"><span id="dm-watch-time">0:00 / 0:00</span><button type="button" id="dm-watch-sound" class="hidden">Ativar som</button><button type="button" id="dm-watch-stop">Encerrar vídeo</button></div>
           <div class="dm-screen-controls"><button type="button" id="dm-screen-share">Compartilhar tela</button><span id="dm-screen-label"></span></div>

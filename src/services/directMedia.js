@@ -1,4 +1,5 @@
 const direct = require('./direct');
+const { validMediaKey } = require('./mediaKey');
 
 const reply = (callback, result) => { if (typeof callback === 'function') callback(result); };
 const validId = value => typeof value === 'string' && value.length > 0 && value.length <= 60;
@@ -122,8 +123,8 @@ function createDirectMediaService({ io, prisma, iceServers }) {
       if (!session || !['load', 'play', 'pause', 'seek', 'stop'].includes(action))
         return reply(callback, { success: false });
       if (action === 'load') {
-        if (typeof videoId !== 'string' || !/^[a-zA-Z0-9_-]{11}$/.test(videoId))
-          return reply(callback, { success: false, message: 'Link do YouTube inválido.' });
+        if (!validMediaKey(videoId))
+          return reply(callback, { success: false, message: 'Link inválido. Use YouTube ou Twitch.' });
         session.watch = { videoId, position: 0, playing: false, changedAt: Date.now(),
           ownerId: socket.user.id };
       } else {

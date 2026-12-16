@@ -28,6 +28,7 @@ const roomReceipts = require('./services/roomReceipts');
 const { loadSocketUser } = require('./services/socketUser');
 const notificationRoutes = require('./routes/notificationRoutes');
 const downloads = require('./routes/downloadRoutes');
+const { validMediaKey } = require('./services/mediaKey');
 const communityRoutes = require('./routes/communityRoutes');
 const eventRoutes = require('./routes/eventRoutes');
 const eventReminders = require('./services/eventReminders');
@@ -1409,12 +1410,12 @@ io.on("connection", (socket) => {
 
         if (
           !normalizedRoomId ||
-          !normalizedVideoId
+          !validMediaKey(normalizedVideoId)
         ) {
           return callback?.({
             success: false,
             message:
-              "Vídeo inválido.",
+              "Link inválido. Use um vídeo ou live do YouTube, ou um canal ou vídeo da Twitch.",
           });
         }
 

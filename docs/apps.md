@@ -1,5 +1,34 @@
 # Aplicativos Purp
 
+## Beta 41: Twitch e lives do YouTube no assistir junto (16/12/2026)
+
+**O que dá para assistir junto agora** (na projeção da comunidade e no "Assistir juntos" do privado)
+- **Lives do YouTube:** links `youtube.com/live/...`, `watch?v=...` de uma live, `youtu.be`, Shorts e YouTube Music.
+- **Canais ao vivo da Twitch:** `twitch.tv/canal`.
+- **Vídeos gravados da Twitch:** `twitch.tv/videos/123...`. Esses têm posição, salto e pausa sincronizados como os vídeos do YouTube.
+
+**Como funciona nas lives**
+- Em live, cada pessoa fica no "ao vivo" do próprio player. Só play e pausa são sincronizados: tentar alinhar a posição fazia o player pular sem parar. Ao voltar de uma pausa numa live do YouTube, o player volta para o ponto ao vivo.
+- No privado, aparece "● AO VIVO" no lugar da barra de progresso.
+- Na projeção, os botões ficam numa faixa acima do player da Twitch, e quem assiste usa os controles da própria Twitch (som, qualidade, tela cheia).
+
+**Limites da Twitch**
+- Canais +18 só abrem para quem estiver logado na Twitch. O app avisa isso ao adicionar um link da Twitch.
+- O anúncio do começo da Twitch não pode ser pulado nem pausado.
+- Clipes da Twitch ainda não são aceitos.
+- A Twitch só toca se nada cobrir o player. As sombras do cabeçalho e da caixa de mensagem chegavam até ele e impediam o início, então elas somem enquanto um player da Twitch está aberto.
+
+O servidor passa a aceitar os novos tipos de link (`twitch:canal` e `twitchvod:número`) e recusa qualquer outro formato com uma mensagem clara. Não houve mudança no banco de dados.
+
+Android beta 41: 59290667 bytes, SHA-256 0d9ad45d09266b950f3059ec1e2c224bff46d7c8f63f0c3cfa7b1f0b3065ac26, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.34: 107428011 bytes, SHA-256 cea644cd848d135945311443713fc1abef30ba38e46ae9968adf4b671cbc94ab, sem assinatura de código.
+
+**Testes**
+- Automatizados: 67 aprovados, incluindo um teste novo que confere quais links são aceitos e se o app e o servidor concordam.
+- Projeção em duas janelas com os players reais: vídeo do YouTube sincronizado, troca para a Twitch (`lofigirl`) com os dois tocando e pausa propagada, troca para uma live do YouTube sem pulos (avanço de 3,0 s a cada 3 s). Também testado em tela de celular.
+- Privado em duas janelas: canal da Twitch tocando nas duas, "● AO VIVO" e pausa propagada, depois live do YouTube.
+- A Twitch também toca com as regras de permissão do app Windows. Teste de voz e teste rápido do app Windows empacotado aprovados.
+- Não testado em aparelho: Twitch dentro do app Android.
+
 ## Beta 40: transmissão de tela e assistir junto mais estáveis (16/12/2026)
 
 **Compartilhar tela nas chamadas da comunidade**

@@ -52,6 +52,16 @@
 }
 
 .viewer-overlay.hidden { display: none; }
+/* A Twitch só toca se nada cobrir o player (nem botões, nem camadas transparentes):
+   os botões vão para uma faixa acima dele, e quem assiste usa os controles da própria Twitch. */
+.youtube-container.twitch-mode:not(.mini-mode),
+.app-screen .chat-area:has(.youtube-container.active:not(.mini-mode)) .youtube-container.active.twitch-mode { padding-top: 50px; }
+.youtube-container.twitch-mode .viewer-overlay { display: none; }
+/* Sombras também contam como "cobrir": a do cabeçalho e a da caixa de mensagem chegam até o player. */
+.app-screen:has(.youtube-container.active.twitch-mode:not(.mini-mode)) :is(.app-header, .container-chat) { box-shadow: none; }
+@media (max-width: 620px) {
+  .app-screen .youtube-container.twitch-mode.active:not(.mini-mode) { max-height: calc(28dvh + 46px); }
+}
 .viewer-overlay button {
   padding: 8px 11px;
   border: 1px solid rgba(255,255,255,.3);
