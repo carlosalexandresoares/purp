@@ -260,10 +260,19 @@ function liveSyncSnapshot(liveState) {
   };
 }
 
+function broadcastLiveSync(roomId, liveState) {
+  liveState.lastSyncAt = Date.now();
+  io.to(roomId).emit("video-sync", liveSyncSnapshot(liveState));
+}
+
+// O relógio da live avança sozinho no servidor, então basta um lembrete a cada ~4 s
+// para quem entrou no meio ou ficou para trás. Play, pausa e saltos são enviados na hora.
 const liveSyncTimer = setInterval(() => {
+  const now = Date.now();
   for (const [roomId, liveState] of Object.entries(liveStates)) {
-    if (liveState.active && liveState.currentVideoId && io.sockets.adapter.rooms.get(roomId)?.size) {
-      io.to(roomId).emit("video-sync", liveSyncSnapshot(liveState));
+    if (liveState.active && liveState.currentVideoId && now - (liveState.lastSyncAt || 0) >= 4000 &&
+        io.sockets.adapter.rooms.get(roomId)?.size) {
+      broadcastLiveSync(roomId, liveState);
     }
   }
 }, 2000);
@@ -1656,6 +1665,7 @@ io.on("connection", (socket) => {
 
         await settleProjection(normalizedRoomId);
         setLiveClock(liveState, currentTime, true);
+        broadcastLiveSync(normalizedRoomId, liveState);
 
         await prisma.liveSession.update({
           where: {
@@ -1668,8 +1678,6 @@ io.on("connection", (socket) => {
               liveState.currentTime,
           },
         });
-
-        io.to(normalizedRoomId).emit("video-sync", liveSyncSnapshot(liveState));
       } catch (error) {
         console.error(
           "Erro ao reproduzir vídeo:",
@@ -1714,6 +1722,7 @@ io.on("connection", (socket) => {
 
         await settleProjection(normalizedRoomId);
         setLiveClock(liveState, currentTime, false);
+        broadcastLiveSync(normalizedRoomId, liveState);
 
         await prisma.liveSession.update({
           where: {
@@ -1726,8 +1735,6 @@ io.on("connection", (socket) => {
               liveState.currentTime,
           },
         });
-
-        io.to(normalizedRoomId).emit("video-sync", liveSyncSnapshot(liveState));
       } catch (error) {
         console.error(
           "Erro ao pausar vídeo:",
@@ -1767,8 +1774,10 @@ io.on("connection", (socket) => {
 
         const normalizedTime = Number(currentTime);
         if (!liveState?.currentVideoId || !liveState.isPlaying || !Number.isFinite(normalizedTime)) return;
+        // Só avisa a sala quando o apresentador saiu do ritmo previsto (carregou, pulou).
+        const drift = Math.abs(currentLiveTime(liveState) - normalizedTime);
         setLiveClock(liveState, normalizedTime, true);
-        io.to(normalizedRoomId).emit("video-sync", liveSyncSnapshot(liveState));
+        if (drift > 0.75) broadcastLiveSync(normalizedRoomId, liveState);
 
         /*
           Salva apenas no estado em memória.

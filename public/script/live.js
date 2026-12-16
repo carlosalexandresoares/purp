@@ -17,7 +17,7 @@ import {
   stopPlayer,
   stopTimeUpdater,
   updatePlayerButton,
-} from "./youtube.js?v=11";
+} from "./youtube.js?v=12";
 
 function setLiveFormMessage(
   message,

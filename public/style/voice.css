@@ -24,7 +24,6 @@
 .voice-dock-head #voice-dock-leave { border-color: #a46677; background: #653b4b; }
 .voice-dock-body { padding-top: 10px; }
 #voice-screen-share, #voice-screen-watch { width: 100%; margin: 8px 0; }
-#voice-dock > #voice-screen-share { margin: 9px 0 0; background: #7629bc; border-color: #b66cf2; font-size: 13px; }
 .voice-screen-view { display: grid; gap: 6px; margin: 8px 0; }
 .voice-screen-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 7px; }
 .voice-screen-head strong { font-size: 12px; }
@@ -58,4 +57,19 @@ body.voice-active .app-screen .messages { padding-bottom: 82px; }
   .voice-dock-head button { padding: 7px; font-size: 11px; }
   body.mobile-keyboard-open .voice-dock { bottom: 4px; }
   body.voice-active .app-screen .messages { padding-bottom: 88px; }
+}
+/* Compartilhamento de tela: qualidade, modo ampliado, volume da tela. */
+.voice-share-row { display: flex; align-items: center; gap: 7px; margin: 9px 0 0; }
+.voice-share-row #voice-screen-share { flex: 1; width: auto; margin: 0; background: #7629bc; border-color: #b66cf2; font-size: 13px; }
+.voice-screen-mode { display: flex; align-items: center; gap: 5px; flex: none; color: #d3caeb; font-size: 11px; }
+.voice-screen-mode select { padding: 6px; border: 1px solid #605a7f; border-radius: 8px; background: #171d32; color: #fff; font: inherit; font-size: 11px; }
+.voice-screen-volume { display: flex; align-items: center; gap: 8px; color: #d3caeb; font-size: 11px; }
+.voice-screen-volume input { flex: 1; }
+.voice-screen-view video { cursor: zoom-in; }
+.voice-screen-view.theater { position: fixed; z-index: 130; inset: max(3vh, 12px) max(3vw, 12px); display: flex; flex-direction: column; margin: 0; padding: 12px; border: 1px solid #8668b2; border-radius: 15px; background: #080b16; box-shadow: 0 24px 80px #000d; }
+.voice-screen-view.theater video { flex: 1; min-height: 0; max-height: none; height: 100%; object-fit: contain; }
+body.voice-theater::after { content: ""; position: fixed; z-index: 105; inset: 0; background: #000a; }
+@media (max-width: 620px) {
+  .voice-share-row { flex-wrap: wrap; }
+  .voice-screen-view.theater { inset: 6px; padding: 8px; }
 }

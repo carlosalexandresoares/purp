@@ -2,12 +2,12 @@ import state from "./state.js";
 import { fetchWithTimeout } from './request-timeout.js';
 import { loadAuthenticatedUser } from "./auth.js?v=5";
 import { initializeChat } from "./chat.js?v=21";
-import { initializeYouTube, stopTimeUpdater } from "./youtube.js?v=11";
-import { initializeLive } from "./live.js?v=12";
+import { initializeYouTube, stopTimeUpdater } from "./youtube.js?v=12";
+import { initializeLive } from "./live.js?v=13";
 import { initializeMiniPlayer, openSitePage } from './mini-player.js?v=10';
 import { initializeMentions } from './mentions.js?v=1';
 import { initializeCommunity, loadDiscover, loadTopics } from './community.js?v=10';
-import { initializeVoice } from './voice.js?v=5';
+import { initializeVoice } from './voice.js?v=6';
 import { initializeModeration, setModerationMembers } from './moderation-ui.js?v=2';
 import { renderRoomAdminExtras } from './room-admin-extras.js?v=1';
 

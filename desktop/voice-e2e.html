@@ -6,25 +6,34 @@
 <div id="voice-link-wrap" class="hidden"><input id="voice-link-projection" type="checkbox"></div>
 <div id="voice-video-volume-wrap" class="hidden"><input id="voice-video-volume" type="range"></div>
 <form id="voice-create-form"><input id="voice-room-name"><button type="submit">Criar</button></form>
-<span id="voice-room-count"></span><div id="voice-room-list"></div>
+<div id="voice-section"><span id="voice-room-count"></span><div id="voice-room-list"></div></div>
 <p id="voice-section-status"></p>
 <section id="voice-dock" class="hidden">
   <strong id="voice-dock-title"></strong><span id="voice-dock-count"></span>
   <button id="voice-dock-mute"></button><button id="voice-dock-expand"></button><button id="voice-dock-leave"></button>
   <button id="voice-screen-share"></button>
+  <label id="voice-screen-mode-wrap" class="hidden"><select id="voice-screen-mode"><option value="motion">Fluido</option><option value="detail">Nítido</option></select></label>
   <div id="voice-dock-body" class="hidden">
     <p id="voice-dock-status"></p>
     <button id="voice-screen-watch" class="hidden"></button>
     <div id="voice-screen-view" class="hidden">
-      <strong id="voice-screen-label"></strong><button id="voice-screen-minimize"></button>
+      <strong id="voice-screen-label"></strong><button id="voice-screen-theater"></button>
+      <button id="voice-screen-pip" class="hidden"></button><button id="voice-screen-minimize"></button>
       <button id="voice-screen-fullscreen"></button><button id="voice-screen-close"></button>
       <video id="voice-screen-video" autoplay playsinline muted></video><p id="voice-screen-waiting"></p>
+      <label id="voice-screen-volume-wrap" class="hidden"><input id="voice-screen-volume" type="range" min="0" max="100"></label>
     </div>
     <div id="voice-participant-list"></div>
   </div>
 </section>
 <script>
   const { ipcRenderer } = require('electron');
+  // Guarda as conexões criadas, para o teste conferir a banda configurada.
+  const NativePeerConnection = window.RTCPeerConnection;
+  window.testPcs = [];
+  window.RTCPeerConnection = class extends NativePeerConnection {
+    constructor(...args) { super(...args); window.testPcs.push(this); }
+  };
   const userId = new URLSearchParams(location.search).get('id');
   const listeners = new Map();
   let nextAck = 0;

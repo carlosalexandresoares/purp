@@ -1,5 +1,38 @@
 # Aplicativos Purp
 
+## Beta 40: transmissão de tela e assistir junto mais estáveis (16/12/2026)
+
+**Compartilhar tela nas chamadas da comunidade**
+- **Som da tela no lugar certo:** quem compartilhava primeiro sem som e depois com som tinha o áudio da tela tocado no lugar da própria voz. Agora o som da tela vai sempre para o player da tela.
+- **Menos travamento:** a qualidade antes ficava fixa em 5 Mbps para cada pessoa da chamada (até 25 Mbps de envio), e o ajuste nem chegava a valer. Agora a banda é dividida entre quem assiste (de 1,2 a 4,5 Mbps por pessoa). O mesmo vale para a tela compartilhada pelo app Android.
+- **Qualidade "Fluido (vídeos)" ou "Nítido (textos)":** ao lado de "Compartilhar tela". Fluido mantém 30 quadros por segundo para vídeos e jogos. Nítido prioriza letras legíveis. Dá para trocar durante a transmissão.
+- **Som de vídeos sem filtro de voz:** o áudio da tela não passa mais pelo cancelamento de eco e de ruído, que deixava músicas e filmes abafados. Se a tela for compartilhada sem som, aparece um aviso explicando como ativar.
+- **Para quem assiste:** botão **Ampliar** (vídeo grande na janela, Esc fecha), **Janela flutuante** (PiP, no computador), controle **Som da tela** (fica salvo) e toque duplo para tela cheia. A imagem não pisca mais preta quando a tela fica parada.
+- **Conexão:** quando a conexão com alguém cai, ela é refeita sozinha. Se a internet cair por alguns segundos, o app volta sozinho para a mesma chamada (no mesmo estado do microfone).
+- O indicador "Falando" só avisa o servidor quando muda, em vez de 3 vezes por segundo, e não recria mais a lista de participantes (o controle de volume parava de responder durante o arraste).
+
+**Assistir junto (projeção da comunidade)**
+- Quem assiste não entra mais no ciclo de "pular, carregar, pular" com internet lenta. A posição recebida é corrigida pelo atraso da rede, e a sincronização acontece de novo ao voltar para a aba.
+- Quem já ativou o som não precisa tocar em "Ativar som" a cada vídeo novo.
+- O servidor manda a sincronização para a sala a cada ~4 segundos (antes eram cerca de 1,2 vez por segundo para cada pessoa). Play, pausa e saltos continuam indo na hora.
+
+**Assistir juntos no privado**
+- **Relógio do aparelho:** a posição do vídeo era calculada com a hora do celular. Um aparelho com a hora errada assistia adiantado ou atrasado. Agora vale a hora do servidor.
+- **Sincronia contínua:** antes as duas pessoas só se alinhavam ao dar play, pausar ou pular. Agora a posição é conferida a cada 3 segundos.
+- **Controles novos:** botão Reproduzir/Pausar, barra de progresso com tempo ("1:04 / 22:24") no lugar do campo de segundos, e "Ativar som" quando o navegador bloqueia o som automático. O vídeo ficou um pouco menor, para os controles aparecerem sem rolar.
+- **Tela no privado:** vídeo e som da tela tocam no mesmo player (volume, tela cheia e janela flutuante funcionam). A prévia da própria tela ficou sem som (antes causava eco), e a conexão se refaz sozinha se cair.
+
+**App Windows:** a escolha da tela era uma caixa com um botão para cada janela aberta, sem prévia. Agora abre uma janela com miniaturas, separada em "Tela inteira" e "Janela", e com a opção "Compartilhar o som do computador".
+
+Android beta 40: 59285245 bytes, SHA-256 63f7c77b5c813ad601b78a359582c256c3b7a1376c6f222d3ef5603f4c1324d6, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.33: 107423397 bytes, SHA-256 3f4f4fca12a2637b8e45fa22592817bb46b1b505a4a8ecd78319f7cc8d8e4405, sem assinatura de código.
+
+**Testes**
+- Automatizados: 66 aprovados.
+- `npm --prefix desktop run test:voice` (4 clientes WebRTC reais): aprovado, com as verificações novas de som da tela adicionado depois, banda dividida entre 3 espectadores e modo ampliado. A verificação do som falha com o código anterior, o que confirma o defeito. O roteiro estava sem o elemento `#voice-section` desde a beta que esconde a barra de voz, e foi corrigido.
+- Assistir juntos no privado, em duas janelas com o player real do YouTube e o relógio de uma delas 45 s adiantado: play, salto para 60 s e pausa ficaram a até 1 s de diferença.
+- Seletor de tela do Windows aberto com as fontes reais do computador, devolvendo a tela escolhida com som. Teste rápido do app empacotado aprovado.
+- Não testado em aparelhos: compartilhamento real pelo Android e som do Windows com outras pessoas na chamada.
+
 ## Beta 39: lista de pessoas ao presentear (14/12/2026)
 
 - **Escolher quem recebe o presente:** o botão "Presentear" da loja agora abre uma lista com as pessoas que você segue. É só tocar em alguém e confirmar. O campo de cima busca qualquer pessoa do Purp pelo nome (quem você segue aparece primeiro, marcado com "Você segue"), e ainda dá para digitar o nome de usuário completo à mão.

@@ -6,6 +6,13 @@ const pendingCandidates = new Map();
 const pendingScreenSignals = new Map();
 let stream = null;
 let screenStream = null;
+// Um único MediaStream identifica as faixas de tela (vídeo + áudio) para os outros
+// participantes. Assim o áudio da tela nunca é confundido com o microfone.
+let screenSendStream = null;
+let screenMode = localStorage.getItem('purpScreenMode') === 'detail' ? 'detail' : 'motion';
+let screenVolume = Math.min(100, Math.max(0, Number(localStorage.getItem('purpScreenVolume') ?? 100) || 0));
+let viewerTheater = false;
+let rejoin = null;
 let nativeSharing = false;
 let nativeStarting = false;
 const nativeScreen = window.PurpNativeScreenShare || null;
@@ -21,6 +28,8 @@ let canModerate = false;
 let audioContext = null;
 let speakingTimer = null;
 let speaking = false;
+let speakingSentAt = 0;
+let lastLoudAt = 0;
 let creating = false;
 const audioContainer = document.createElement('div');
 audioContainer.hidden = true;
@@ -97,19 +106,25 @@ function stopNativeScreenAudio(peer) {
   peer.nativeAudioChannel = null;
   void peer.nativeAudioContext?.close().catch(() => {});
   peer.nativeAudioContext = null;
+  peer.nativeGain = null;
   peer.nativeAudioTime = 0;
 }
 function playNativeScreenAudio(peer, data) {
   if (!(data instanceof ArrayBuffer) || data.byteLength !== 1920 || !window.AudioContext) return;
   try {
     const context = peer.nativeAudioContext ||= new AudioContext();
+    if (!peer.nativeGain) {
+      peer.nativeGain = context.createGain();
+      peer.nativeGain.connect(context.destination);
+    }
+    peer.nativeGain.gain.value = screenVolume / 100;
     const samples = new DataView(data);
     const buffer = context.createBuffer(1, data.byteLength / 2, 48000);
     const output = buffer.getChannelData(0);
     for (let i = 0; i < output.length; i++) output[i] = samples.getInt16(i * 2, true) / 32768;
     const source = context.createBufferSource();
     source.buffer = buffer;
-    source.connect(context.destination);
+    source.connect(peer.nativeGain);
     peer.nativeAudioTime = Math.max(context.currentTime + 0.06,
       Math.min(peer.nativeAudioTime || 0, context.currentTime + 0.2));
     source.start(peer.nativeAudioTime);
@@ -120,6 +135,7 @@ function playNativeScreenAudio(peer, data) {
 function closePeer(id) {
   const peer = peers.get(id);
   if (!peer) return;
+  clearTimeout(peer.restartTimer);
   peer.pc.close();
   peer.screenPc?.close();
   stopNativeScreenAudio(peer);
@@ -129,6 +145,7 @@ function closePeer(id) {
   peer.screenStream?.getTracks().forEach(track => track.stop());
   peers.delete(id);
   pendingCandidates.delete(id);
+  tuneScreenSenders();
 }
 function endVoice(send = true, message = '') {
   if (send && active && state.socket.connected)
@@ -139,6 +156,7 @@ function endVoice(send = true, message = '') {
   stopMedia();
   active = null; participants = []; muted = false; forcedMuted = false;
   viewerDismissed = false; viewerMinimized = false; lastSharerId = null;
+  screenSendStream = null; setTheater(false);
   updateScreenView();
   $('voice-dock').classList.add('hidden');
   document.body.classList.remove('voice-active');
@@ -160,19 +178,19 @@ function createPeer(id) {
   screenAudio.autoplay = true; screenAudio.playsInline = true;
   screenAudio.setAttribute('aria-label', 'Áudio da tela compartilhada');
   audioContainer.append(audio, screenAudio);
+  screenAudio.volume = screenVolume / 100;
   const peer = { pc, audio, volume: 100, locallyMuted: false, screenStream: null,
     screenAudio, screenSender: null, screenAudioSender: null, videoTask: Promise.resolve(), makingOffer: false,
     ignoreOffer: false, settingRemoteAnswer: false, needsNegotiation: false,
-    incoming: Promise.resolve() };
+    incoming: Promise.resolve(), restartTimer: null, reconnecting: false };
   peers.set(id, peer);
   if (!stream.getAudioTracks().length) pc.addTransceiver('audio', { direction: 'recvonly' });
   for (const track of stream.getTracks()) pc.addTrack(track, stream);
   pc.addTransceiver('video', { direction: 'recvonly' });
   if (screenStream) {
-    peer.screenSender = pc.addTrack(screenStream.getVideoTracks()[0], screenStream);
-    void configureVideoSender(peer.screenSender);
+    peer.screenSender = pc.addTrack(screenStream.getVideoTracks()[0], screenTracksStream());
     const screenAudioTrack = screenStream.getAudioTracks()[0];
-    if (screenAudioTrack) peer.screenAudioSender = pc.addTrack(screenAudioTrack, screenStream);
+    if (screenAudioTrack) peer.screenAudioSender = pc.addTrack(screenAudioTrack, screenTracksStream());
   }
   pc.onnegotiationneeded = () => { void offerTo(id); };
   pc.onicecandidate = event => {
@@ -186,13 +204,14 @@ function createPeer(id) {
         updateScreenView();
       };
       event.track.addEventListener('ended', clearVideo);
-      event.track.addEventListener('mute', () => updateScreenView());
-      event.track.addEventListener('unmute', () => updateScreenView());
+      event.track.addEventListener('mute', updateScreenWaiting);
+      event.track.addEventListener('unmute', updateScreenWaiting);
       updateScreenView();
       return;
     }
     if (event.streams.some(remoteStream => remoteStream.getVideoTracks().length)) {
       screenAudio.srcObject = new MediaStream([event.track]);
+      screenAudio.volume = screenVolume / 100;
       screenAudio.muted = !participants.some(person => person.socketId === id && person.sharing);
       if (event.track.readyState === 'live')
         screenAudio.play().catch(() => dockStatus('Toque em Expandir para ativar o áudio da tela.'));
@@ -203,9 +222,96 @@ function createPeer(id) {
     audio.play().catch(() => dockStatus('Toque em Expandir para ativar o áudio desta chamada.'));
   };
   pc.onconnectionstatechange = () => {
-    if (pc.connectionState === 'failed') dockStatus('Conexão de áudio instável. Saia e entre novamente.');
+    clearTimeout(peer.restartTimer);
+    if (pc.connectionState === 'failed') restartPeer(id, peer);
+    // "disconnected" costuma se resolver sozinho; se durar, a conexão é refeita.
+    else if (pc.connectionState === 'disconnected')
+      peer.restartTimer = setTimeout(() => restartPeer(id, peer), 4000);
+    else if (pc.connectionState === 'connected' && peer.reconnecting) {
+      peer.reconnecting = false;
+      dockStatus('');
+    }
   };
+  tuneScreenSenders();
   return peer;
+}
+// Refaz o caminho de rede (ICE restart) sem derrubar a chamada.
+function restartPeer(id, peer) {
+  if (peers.get(id) !== peer || !active || ['closed', 'connected'].includes(peer.pc.connectionState)) return;
+  peer.reconnecting = true;
+  dockStatus('Conexão instável. Reconectando...');
+  if (typeof peer.pc.restartIce === 'function') peer.pc.restartIce();
+  else void offerTo(id);
+}
+function screenTracksStream() {
+  return screenSendStream ||= new MediaStream();
+}
+// Divide a banda de envio entre os espectadores: na chamada cada pessoa recebe uma
+// cópia da tela, então 5 Mbps para cada uma sobrecarregava a internet de quem compartilha.
+function screenBitrate() {
+  const viewers = Math.max(1, peers.size);
+  return Math.round(Math.min(4500000, Math.max(1200000, 9000000 / viewers)));
+}
+async function tuneSender(sender, video) {
+  if (!sender?.track) return;
+  let parameters;
+  try { parameters = sender.getParameters(); } catch { return; }
+  // Antes da negociação não há codificação para ajustar; o ajuste é refeito depois dela.
+  if (!parameters.encodings?.length) return;
+  const encoding = parameters.encodings[0];
+  if (video) {
+    encoding.maxBitrate = screenBitrate();
+    encoding.maxFramerate = screenMode === 'detail' ? 15 : 30;
+    parameters.degradationPreference = screenMode === 'detail' ? 'maintain-resolution' : 'maintain-framerate';
+  } else encoding.maxBitrate = 128000;
+  try { await sender.setParameters(parameters); }
+  catch {
+    delete parameters.degradationPreference;
+    try { await sender.setParameters(parameters); } catch { /* O WebRTC ainda adapta a qualidade sozinho. */ }
+  }
+}
+function tuneScreenSenders() {
+  if (!screenStream) return;
+  for (const peer of peers.values()) {
+    void tuneSender(peer.screenSender, true);
+    void tuneSender(peer.screenAudioSender, false);
+  }
+}
+function applyScreenHints(captured) {
+  const video = captured?.getVideoTracks()[0];
+  if (video && 'contentHint' in video) video.contentHint = screenMode === 'detail' ? 'detail' : 'motion';
+  const audio = captured?.getAudioTracks()[0];
+  if (audio && 'contentHint' in audio) audio.contentHint = 'music';
+  void video?.applyConstraints({ frameRate: { ideal: screenMode === 'detail' ? 15 : 30, max: 30 } }).catch(() => {});
+}
+function screenCaptureOptions() {
+  return { video: { width: { ideal: 1920, max: 1920 }, height: { ideal: 1080, max: 1080 },
+    frameRate: { ideal: screenMode === 'detail' ? 15 : 30, max: 30 } },
+  // Som de vídeos e jogos não deve passar pelos filtros feitos para voz.
+  audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false,
+    suppressLocalAudioPlayback: false, restrictOwnAudio: true },
+  systemAudio: 'include', selfBrowserSurface: 'exclude', surfaceSwitching: 'include' };
+}
+function setTheater(on) {
+  viewerTheater = !!on;
+  $('voice-screen-view').classList.toggle('theater', viewerTheater);
+  document.body.classList.toggle('voice-theater', viewerTheater);
+  $('voice-screen-theater').textContent = viewerTheater ? 'Reduzir' : 'Ampliar';
+  $('voice-screen-theater').setAttribute('aria-pressed', String(viewerTheater));
+}
+function expandDock() {
+  $('voice-dock-body').classList.remove('hidden');
+  $('voice-dock-expand').textContent = 'Recolher';
+  $('voice-dock-expand').setAttribute('aria-expanded', 'true');
+}
+function updateScreenWaiting() {
+  const track = $('voice-screen-video').srcObject?.getVideoTracks()[0];
+  const sharer = participants.find(person => person.sharing);
+  const self = sharer?.socketId === state.socket.id;
+  $('voice-screen-waiting').textContent = nativeSharing && self
+    ? 'Sua tela está sendo transmitida pelo Android.'
+    : track?.muted ? 'Imagem parada ou carregando...' : 'Aguardando vídeo...';
+  $('voice-screen-waiting').classList.toggle('hidden', !sharer || (!!track && !track.muted));
 }
 function updateScreenView() {
   const sharer = participants.find(person => person.sharing);
@@ -214,23 +320,30 @@ function updateScreenView() {
     viewerDismissed = false;
     viewerMinimized = false;
   }
+  const self = !!sharer && sharer.socketId === state.socket.id;
   const peer = sharer && peers.get(sharer.socketId);
-  const visibleStream = sharer?.socketId === state.socket.id ? screenStream : peer?.screenStream;
+  const visibleStream = self ? screenStream : peer?.screenStream;
   const view = $('voice-screen-view');
   const video = $('voice-screen-video');
+  if (!sharer || viewerDismissed || viewerMinimized) setTheater(false);
   view.classList.toggle('hidden', !sharer || viewerDismissed);
   view.classList.toggle('minimized', viewerMinimized);
   $('voice-screen-watch').classList.toggle('hidden', !sharer || !viewerDismissed);
   $('voice-screen-minimize').textContent = viewerMinimized ? 'Expandir vídeo' : 'Minimizar';
-  $('voice-screen-label').textContent = sharer ? `Tela de ${sharer.username}` : '';
-  const playingStream = visibleStream?.getVideoTracks().some(track => track.readyState === 'live' && !track.muted)
+  $('voice-screen-label').textContent = sharer ? (self ? 'Sua tela' : `Tela de ${sharer.username}`) : '';
+  // Uma faixa "muda" (tela parada) mantém o último quadro em vez de piscar preto.
+  const playingStream = visibleStream?.getVideoTracks().some(track => track.readyState === 'live')
     ? visibleStream : null;
-  if (video.srcObject !== playingStream) video.srcObject = playingStream;
+  if (video.srcObject !== playingStream) {
+    if (!playingStream && document.pictureInPictureElement === video)
+      void document.exitPictureInPicture().catch(() => {});
+    video.srcObject = playingStream;
+  }
   for (const [id, current] of peers) current.screenAudio.muted = id !== sharer?.socketId;
-  if (playingStream) void video.play().catch(() => {});
-  $('voice-screen-waiting').textContent = nativeSharing && sharer?.socketId === state.socket.id
-    ? 'Sua tela está sendo transmitida pelo Android.' : 'Aguardando vídeo...';
-  $('voice-screen-waiting').classList.toggle('hidden', !!playingStream || !sharer);
+  if (playingStream && video.paused) void video.play().catch(() => {});
+  updateScreenWaiting();
+  $('voice-screen-pip').classList.toggle('hidden', !document.pictureInPictureEnabled || !playingStream);
+  $('voice-screen-volume-wrap').classList.toggle('hidden', !sharer || self);
   const button = $('voice-screen-share');
   button.textContent = screenStream || nativeSharing ? 'Parar compartilhamento' : 'Compartilhar tela';
   button.disabled = !active || sharingInProgress || nativeStarting || (!screenStream && !nativeSharing &&
@@ -241,6 +354,8 @@ function updateScreenView() {
   else if (!screenStream && sharer && sharer.socketId !== state.socket.id)
     button.title = 'Aguarde o compartilhamento atual terminar.';
   else button.removeAttribute('title');
+  $('voice-screen-mode-wrap').classList.toggle('hidden', !active || !!nativeScreen ||
+    !navigator.mediaDevices?.getDisplayMedia || !!(sharer && !self));
 }
 function stopScreenShare(announce = true) {
   if (nativeSharing || nativeStarting) {
@@ -266,15 +381,6 @@ function stopScreenShare(announce = true) {
   }
   updateScreenView();
 }
-async function configureVideoSender(sender) {
-  try {
-    const parameters = sender.getParameters();
-    parameters.encodings = parameters.encodings?.length ? parameters.encodings : [{}];
-    parameters.encodings[0].maxBitrate = 5000000;
-    parameters.degradationPreference = 'maintain-resolution';
-    await sender.setParameters(parameters);
-  } catch { /* O WebRTC ainda adapta a qualidade quando este ajuste não é aceito. */ }
-}
 async function startScreenShare() {
   if (!active || screenStream || nativeSharing || sharingInProgress) return;
   sharingInProgress = true;
@@ -290,40 +396,36 @@ async function startScreenShare() {
       nativeSharing = true; nativeStarting = false;
       for (const person of participants) if (person.socketId !== state.socket.id)
         void nativeScreen.addViewer(person.socketId);
-      $('voice-dock-body').classList.remove('hidden');
-      $('voice-dock-expand').textContent = 'Recolher';
-      $('voice-dock-expand').setAttribute('aria-expanded', 'true');
+      expandDock();
       if (!nativeResult?.audioAvailable) dockStatus('Sua tela está sem áudio: o Android exige versão 10 ou mais recente e permissão de microfone.');
       else dockStatus('');
       return;
     }
-    captured = await navigator.mediaDevices.getDisplayMedia({ video: {
-      width: { ideal: 1920, max: 1920 }, height: { ideal: 1080, max: 1080 },
-      frameRate: { ideal: 30, max: 30 } }, audio: true, systemAudio: 'include' });
+    captured = await navigator.mediaDevices.getDisplayMedia(screenCaptureOptions());
     const track = captured.getVideoTracks()[0];
     if (!track) throw new Error('Nenhuma imagem de tela foi recebida.');
+    applyScreenHints(captured);
     if (!active || !state.socket.connected) throw new Error('A chamada foi encerrada.');
     await emit('voice:share', { sharing: true });
     if (!active || !state.socket.connected) throw new Error('A chamada foi encerrada.');
     screenStream = captured;
     track.addEventListener('ended', () => stopScreenShare());
-    for (const peer of peers.values()) {
+    const screenAudioTrack = captured.getAudioTracks()[0];
+    // Todos os participantes recebem a tela ao mesmo tempo, em vez de um por vez.
+    await Promise.all([...peers.values()].map(async peer => {
       if (peer.screenSender) {
         peer.videoTask = peer.videoTask.then(() => peer.screenSender.replaceTrack(track));
         await peer.videoTask;
-      } else {
-        peer.screenSender = peer.pc.addTrack(track, captured);
-        void configureVideoSender(peer.screenSender);
-      }
-      const screenAudioTrack = captured.getAudioTracks()[0];
+      } else peer.screenSender = peer.pc.addTrack(track, screenTracksStream());
       if (screenAudioTrack) {
         if (peer.screenAudioSender) await peer.screenAudioSender.replaceTrack(screenAudioTrack);
-        else peer.screenAudioSender = peer.pc.addTrack(screenAudioTrack, captured);
+        else peer.screenAudioSender = peer.pc.addTrack(screenAudioTrack, screenTracksStream());
       }
-    }
-    $('voice-dock-body').classList.remove('hidden');
-    $('voice-dock-expand').textContent = 'Recolher';
-    $('voice-dock-expand').setAttribute('aria-expanded', 'true');
+    }));
+    tuneScreenSenders();
+    expandDock();
+    dockStatus(screenAudioTrack ? '' :
+      'Tela compartilhada sem som. Para enviar o áudio, marque "Compartilhar áudio" ao escolher a tela.');
     updateScreenView();
   } catch (error) {
     if (screenStream || nativeStarting || nativeSharing) stopScreenShare();
@@ -455,6 +557,7 @@ async function receiveSignal({ from, type, data } = {}) {
     await peer.pc.setRemoteDescription({ type, sdp: data.sdp });
     peer.settingRemoteAnswer = false;
     await flushCandidates(from);
+    tuneScreenSenders();
     if (type === 'offer') {
       await peer.pc.setLocalDescription(await peer.pc.createAnswer());
       sendSignal(from, 'answer', { sdp: peer.pc.localDescription.sdp });
@@ -465,7 +568,7 @@ async function receiveSignal({ from, type, data } = {}) {
   await peer.incoming;
 }
 function startSpeakingMeter() {
-  if (!window.AudioContext || !stream) return;
+  if (!window.AudioContext || !stream?.getAudioTracks().length) return;
   try {
     audioContext = new AudioContext();
     const source = audioContext.createMediaStreamSource(stream);
@@ -473,30 +576,52 @@ function startSpeakingMeter() {
     analyser.fftSize = 512;
     source.connect(analyser);
     const samples = new Uint8Array(analyser.fftSize);
+    speaking = false; speakingSentAt = 0; lastLoudAt = 0;
     speakingTimer = setInterval(() => {
       if (!active || !state.socket.connected) return;
-      analyser.getByteTimeDomainData(samples);
-      let power = 0;
-      for (const sample of samples) power += ((sample - 128) / 128) ** 2;
-      const next = !muted && !forcedMuted && Math.sqrt(power / samples.length) > 0.04;
-      speaking = next;
+      const now = Date.now();
+      let loud = false;
+      if (!muted && !forcedMuted) {
+        analyser.getByteTimeDomainData(samples);
+        let power = 0;
+        for (const sample of samples) power += ((sample - 128) / 128) ** 2;
+        loud = Math.sqrt(power / samples.length) > 0.04;
+      }
+      if (loud) lastLoudAt = now;
+      // Segura o "falando" por um instante para não piscar entre palavras e só avisa
+      // o servidor quando o estado muda (antes eram ~3 mensagens por segundo).
+      const next = !muted && !forcedMuted && now - lastLoudAt < 700;
+      if (next === speaking || now - speakingSentAt < 300) return;
+      speaking = next; speakingSentAt = now;
       state.socket.emit('voice:speaking', { speaking: next });
-    }, 350);
+    }, 150);
   } catch { /* A chamada funciona mesmo sem indicador de fala. */ }
+}
+function personStatus(person) {
+  return person.sharing ? 'Compartilhando a tela' : person.forcedMuted ? 'Silenciado pela moderação' :
+    person.muted ? 'Microfone desligado' : person.speaking ? 'Falando' : 'Ouvindo';
+}
+// Atualiza só a linha de quem começou ou parou de falar, sem recriar a lista
+// (recriar fazia o controle de volume escapar do dedo durante o arraste).
+function updateSpeaking(person) {
+  const row = [...$('voice-participant-list').children].find(item => item.dataset.socketId === person.socketId);
+  if (!row) return;
+  row.classList.toggle('speaking', !!person.speaking);
+  const label = row.querySelector('.voice-person small');
+  if (label) label.textContent = personStatus(person);
 }
 function renderParticipants() {
   const list = $('voice-participant-list'); list.replaceChildren();
   $('voice-dock-count').textContent = `${participants.length} ${participants.length === 1 ? 'participante' : 'participantes'}`;
   for (const person of participants) {
     const row = element('div', '', 'voice-participant');
+    row.dataset.socketId = person.socketId;
     row.classList.toggle('speaking', !!person.speaking);
     const avatar = element('span', person.username.slice(0, 1).toUpperCase(), 'voice-avatar');
     if (person.avatar) { const img = document.createElement('img'); img.src = person.avatar;
       img.alt = ''; avatar.replaceChildren(img); }
     const name = element('div', '', 'voice-person');
-    name.append(element('strong', person.username), element('small',
-      person.sharing ? 'Compartilhando a tela' : person.forcedMuted ? 'Silenciado pela moderação' : person.muted ? 'Microfone desligado' :
-        person.speaking ? 'Falando' : 'Ouvindo'));
+    name.append(element('strong', person.username), element('small', personStatus(person)));
     row.append(avatar, name);
     if (person.socketId !== state.socket.id) {
       const peer = peers.get(person.socketId);
@@ -552,7 +677,7 @@ function updateMuteButton() {
   button.setAttribute('aria-pressed', String(muted || forcedMuted));
   stream?.getAudioTracks().forEach(track => { track.enabled = !muted && !forcedMuted; });
 }
-async function joinVoice(voiceRoomId, listenOnly = false) {
+async function joinVoice(voiceRoomId, listenOnly = false, startMuted = false) {
   if (active || creating) return;
   creating = true;
   status(listenOnly ? 'Entrando para assistir...' : 'Solicitando acesso ao microfone...');
@@ -564,14 +689,14 @@ async function joinVoice(voiceRoomId, listenOnly = false) {
     const joined = await emit('voice:join', { voiceRoomId });
     active = { room: joined.room, iceServers: joined.iceServers || [] };
     muted = joined.self.muted; forcedMuted = joined.self.forcedMuted;
-    if (listenOnly) {
+    if (listenOnly || (startMuted && !forcedMuted)) {
       await emit('voice:self-mute', { muted: true });
       muted = true;
       joined.self.muted = true;
     }
     participants = [joined.self, ...joined.peers];
     showDock(joined.room); renderParticipants(); startSpeakingMeter();
-    for (const peer of joined.peers) await offerTo(peer.socketId);
+    await Promise.all(joined.peers.map(peer => offerTo(peer.socketId)));
     flushScreenSignals();
     status(''); dockStatus('');
     await loadRooms();
@@ -600,7 +725,7 @@ export function initializeVoice() {
       muted = result.muted; updateMuteButton(); dockStatus(''); }
     catch (error) { dockStatus(error.message); button.disabled = false; }
   });
-  $('voice-dock-leave').addEventListener('click', () => endVoice());
+  $('voice-dock-leave').addEventListener('click', () => { rejoin = null; endVoice(); });
   $('voice-screen-share').addEventListener('click', () => {
     if (screenStream || nativeSharing) stopScreenShare();
     else void startScreenShare();
@@ -611,6 +736,8 @@ export function initializeVoice() {
   });
   $('voice-screen-close').addEventListener('click', () => {
     viewerDismissed = true;
+    if (document.pictureInPictureElement === $('voice-screen-video'))
+      void document.exitPictureInPicture().catch(() => {});
     if (document.fullscreenElement === $('voice-screen-view')) void document.exitFullscreen();
     updateScreenView();
   });
@@ -630,8 +757,41 @@ export function initializeVoice() {
       }
     } catch { dockStatus('Tela cheia indisponível neste dispositivo.'); }
   });
+  $('voice-screen-theater').addEventListener('click', () => {
+    if (document.fullscreenElement === $('voice-screen-view')) void document.exitFullscreen();
+    viewerMinimized = false;
+    setTheater(!viewerTheater);
+    updateScreenView();
+  });
+  $('voice-screen-pip').addEventListener('click', async () => {
+    const video = $('voice-screen-video');
+    try {
+      if (document.pictureInPictureElement === video) await document.exitPictureInPicture();
+      else { await video.requestPictureInPicture(); setTheater(false); }
+    } catch { dockStatus('A janela flutuante não está disponível agora.'); }
+  });
+  $('voice-screen-video').addEventListener('dblclick', () => $('voice-screen-fullscreen').click());
+  $('voice-screen-volume').value = String(screenVolume);
+  $('voice-screen-volume').addEventListener('input', event => {
+    screenVolume = Number(event.target.value);
+    localStorage.setItem('purpScreenVolume', String(screenVolume));
+    for (const peer of peers.values()) {
+      peer.screenAudio.volume = screenVolume / 100;
+      if (peer.nativeGain) peer.nativeGain.gain.value = screenVolume / 100;
+    }
+  });
+  $('voice-screen-mode').value = screenMode;
+  $('voice-screen-mode').addEventListener('change', event => {
+    screenMode = event.target.value === 'detail' ? 'detail' : 'motion';
+    localStorage.setItem('purpScreenMode', screenMode);
+    if (screenStream) { applyScreenHints(screenStream); tuneScreenSenders(); }
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && viewerTheater && !document.fullscreenElement) setTheater(false);
+  });
   $('voice-dock-expand').addEventListener('click', () => {
     const expanded = $('voice-dock-body').classList.toggle('hidden') === false;
+    if (!expanded) setTheater(false);
     $('voice-dock-expand').textContent = expanded ? 'Recolher' : 'Expandir';
     $('voice-dock-expand').setAttribute('aria-expanded', String(expanded));
     if (expanded) for (const peer of peers.values()) {
@@ -650,6 +810,14 @@ export function initializeVoice() {
     canModerate = role === 'OWNER' || role === 'CO_ADMIN';
     $('voice-create-form').classList.toggle('hidden', !canModerate);
     void loadRooms();
+    // Depois de uma queda rápida da internet, volta sozinho para a mesma chamada.
+    if (rejoin && !active && !creating) {
+      const previous = rejoin; rejoin = null;
+      if (previous.roomId === roomId && Date.now() < previous.until) {
+        status('Voltando para a chamada...');
+        void joinVoice(previous.voiceRoomId, previous.listenOnly, previous.muted);
+      }
+    }
   });
   state.socket.on('voice:rooms-updated', ({ roomId }) => {
     if (roomId === state.roomId) void loadRooms();
@@ -672,7 +840,7 @@ export function initializeVoice() {
   state.socket.on('voice:speaking', ({ voiceRoomId, socketId, speaking }) => {
     if (!active || active.room.id !== voiceRoomId) return;
     const person = participants.find(item => item.socketId === socketId);
-    if (person) { person.speaking = speaking; renderParticipants(); }
+    if (person) { person.speaking = speaking; updateSpeaking(person); }
   });
   state.socket.on('voice:signal', payload => {
     if (typeof payload?.type === 'string' && payload.type.startsWith('screen-'))
@@ -691,13 +859,16 @@ export function initializeVoice() {
     dockStatus(forcedMuted ? 'A moderação desligou seu microfone.' : 'Seu microfone foi liberado.');
   });
   state.socket.on('voice:removed', ({ voiceRoomId, message }) => {
-    if (active?.room.id === voiceRoomId) endVoice(false, message);
+    if (active?.room.id === voiceRoomId) { rejoin = null; endVoice(false, message); }
   });
   state.socket.on('voice:closed', ({ voiceRoomId }) => {
-    if (active?.room.id === voiceRoomId) endVoice(false, 'A sala de voz foi encerrada.');
+    if (active?.room.id === voiceRoomId) { rejoin = null; endVoice(false, 'A sala de voz foi encerrada.'); }
   });
   state.socket.on('disconnect', () => {
-    if (active) endVoice(false, 'Conexão perdida. Entre novamente na chamada.');
+    if (!active) return;
+    rejoin = { roomId: active.room.roomId, voiceRoomId: active.room.id,
+      listenOnly: !stream?.getAudioTracks().length, muted, until: Date.now() + 60000 };
+    endVoice(false, 'Conexão perdida. Tentando voltar para a chamada...');
   });
   nativeScreen?.onStopped(() => {
     if (nativeSharing || nativeStarting) {

@@ -15,6 +15,14 @@ function youtubeId(value) {
   } catch { return null; }
 }
 
+function formatTime(value) {
+  const total = Math.max(0, Math.floor(Number(value) || 0));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = String(total % 60).padStart(2, '0');
+  return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}` : `${minutes}:${seconds}`;
+}
+
 let youtubeReady;
 function loadYouTube() {
   if (window.YT?.Player) return Promise.resolve();
@@ -23,7 +31,7 @@ function loadYouTube() {
     window.onYouTubeIframeAPIReady = () => { previous?.(); resolve(); };
     const script = document.createElement('script');
     script.src = 'https://www.youtube.com/iframe_api';
-    script.onerror = () => reject(new Error('Não foi possível carregar o YouTube.'));
+    script.onerror = () => { youtubeReady = null; reject(new Error('Não foi possível carregar o YouTube.')); };
     document.head.append(script);
   });
   return youtubeReady;
@@ -35,7 +43,19 @@ export function initDirectMedia(socket, getConversation) {
   let iceServers = [];
   let watch = null;
   let player = null;
+  let playerReady = false;
   let loadedId = null;
+  let watchTimer = null;
+  let watchTicks = 0;
+  let autoplayTimer = null;
+  let seekingUi = false;
+  // Diferença entre o relógio do servidor e o do aparelho. Sem ela, um celular com a
+  // hora errada calculava a posição do vídeo errada.
+  let clockOffset = 0;
+  let remoteStream = null;
+  const noteServerTime = value => { if (Number.isFinite(value)) clockOffset = value - Date.now(); };
+  const watchPosition = () => !watch ? 0 :
+    watch.position + (watch.playing ? Math.max(0, Date.now() + clockOffset - watch.changedAt) / 1000 : 0);
   let peer = null;
   let peerId = null;
   let remoteCandidates = [];
@@ -63,15 +83,41 @@ export function initDirectMedia(socket, getConversation) {
   function closePeer() {
     peer?.close(); peer = null; peerId = null; remoteCandidates = [];
     screenPeer?.close(); screenPeer = null;
+    remoteStream = null;
     if (nativeAudioContext) void nativeAudioContext.close().catch(() => {});
     nativeAudioContext = null; nativeAudioTime = 0;
     $('dm-screen-video').srcObject = null;
   }
-  function setVideo(stream) {
+  // A prévia da própria tela fica sem som: tocar o áudio capturado causava eco.
+  function setVideo(stream, local = false) {
     const video = $('dm-screen-video');
-    video.srcObject = stream;
+    if (video.srcObject !== stream) video.srcObject = stream;
+    video.muted = local;
     video.classList.toggle('hidden', !stream);
-    if (stream) void video.play().catch(() => status('Toque no vídeo para iniciar a reprodução.'));
+    if (stream) void video.play().catch(() => {
+      // Sem um toque na página o navegador só reproduz sem som; o controle do vídeo libera o som.
+      video.muted = true;
+      void video.play().catch(() => {});
+      if (!local) status('Toque no ícone de som do vídeo para ouvir a tela.');
+    });
+  }
+  async function tuneScreenSenders(pc) {
+    for (const sender of pc.getSenders()) {
+      if (!sender.track) continue;
+      try {
+        const parameters = sender.getParameters();
+        if (!parameters.encodings?.length) continue;
+        if (sender.track.kind === 'video') {
+          parameters.encodings[0].maxBitrate = 4500000;
+          parameters.encodings[0].maxFramerate = 30;
+          parameters.degradationPreference = 'maintain-framerate';
+        } else parameters.encodings[0].maxBitrate = 128000;
+        await sender.setParameters(parameters).catch(() => {
+          delete parameters.degradationPreference;
+          return sender.setParameters(parameters);
+        });
+      } catch { /* O WebRTC ainda adapta a qualidade sozinho. */ }
+    }
   }
   function createPeer(id) {
     if (peer && peerId === id) return peer;
@@ -81,28 +127,37 @@ export function initDirectMedia(socket, getConversation) {
     peer.onicecandidate = event => {
       if (event.candidate) sendSignal(id, 'candidate', event.candidate.toJSON());
     };
+    // Vídeo e som da tela vão para o mesmo player: ficam sincronizados e o controle
+    // de volume, a tela cheia e a janela flutuante do próprio vídeo funcionam.
     peer.ontrack = event => {
-      if (event.track.kind === 'video') {
-        const remote = new MediaStream([event.track]);
-        setVideo(remote);
-        event.track.addEventListener('ended', () => setVideo(null));
-      } else {
-        const audio = document.createElement('audio');
-        audio.autoplay = true; audio.srcObject = new MediaStream([event.track]);
-        audio.hidden = true; $('dm-media').append(audio);
-        event.track.addEventListener('ended', () => audio.remove());
-        void audio.play().catch(() => {});
-      }
+      const stream = remoteStream ||= new MediaStream();
+      stream.addTrack(event.track);
+      event.track.addEventListener('ended', () => {
+        stream.removeTrack(event.track);
+        if (remoteStream === stream && !stream.getVideoTracks().length) setVideo(null);
+      });
+      if (stream.getVideoTracks().length) setVideo(stream);
     };
     peer.onconnectionstatechange = () => {
-      if (peer?.connectionState === 'failed') status('Conexão de tela instável. Tente compartilhar novamente.');
+      if (peer?.connectionState !== 'failed') return;
+      // Quem compartilha refaz o caminho de rede sem precisar recomeçar a transmissão.
+      if (screenStream && typeof peer.restartIce === 'function') {
+        status('Conexão de tela instável. Reconectando...');
+        peer.restartIce();
+        void offerScreen(id).catch(() => status('Conexão de tela instável. Tente compartilhar novamente.'));
+      } else status('Conexão de tela instável. Reconectando...');
+    };
+    peer.oniceconnectionstatechange = () => {
+      if (['connected', 'completed'].includes(peer?.iceConnectionState) &&
+        $('dm-media-status').textContent.includes('Reconectando')) status('');
     };
     return peer;
   }
   async function offerScreen(id) {
     if (!screenStream || !id) return;
     const pc = createPeer(id);
-    for (const track of screenStream.getTracks()) pc.addTrack(track, screenStream);
+    if (!pc.getSenders().some(sender => sender.track))
+      for (const track of screenStream.getTracks()) pc.addTrack(track, screenStream);
     await pc.setLocalDescription(await pc.createOffer());
     sendSignal(id, 'offer', { sdp: pc.localDescription.sdp });
   }
@@ -139,17 +194,28 @@ export function initDirectMedia(socket, getConversation) {
           void nativeScreen.addViewer(member.socketId);
         if (!result?.audioAvailable) status('Tela compartilhada sem áudio do dispositivo.');
       } else {
-        captured = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true, systemAudio: 'include' });
-        if (!captured.getVideoTracks().length) throw new Error('Nenhuma imagem de tela foi recebida.');
+        captured = await navigator.mediaDevices.getDisplayMedia({
+          video: { width: { ideal: 1920, max: 1920 }, height: { ideal: 1080, max: 1080 },
+            frameRate: { ideal: 30, max: 30 } },
+          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false,
+            suppressLocalAudioPlayback: false, restrictOwnAudio: true },
+          systemAudio: 'include', selfBrowserSurface: 'exclude', surfaceSwitching: 'include' });
+        const videoTrack = captured.getVideoTracks()[0];
+        if (!videoTrack) throw new Error('Nenhuma imagem de tela foi recebida.');
+        if ('contentHint' in videoTrack) videoTrack.contentHint = 'motion';
+        const audioTrack = captured.getAudioTracks()[0];
+        if (audioTrack && 'contentHint' in audioTrack) audioTrack.contentHint = 'music';
         if (!conversationId || !socket.connected) throw new Error('A sessão foi encerrada.');
         await emit('share', { sharing: true });
         screenStream = captured;
-        captured.getVideoTracks()[0].addEventListener('ended', () => { void stopShare(); });
-        setVideo(captured);
+        videoTrack.addEventListener('ended', () => { void stopShare(); });
+        setVideo(captured, true);
+        if (!audioTrack) status('Tela compartilhada sem som. Para enviar o áudio, marque "Compartilhar áudio" ao escolher a tela.');
         const other = participants.find(item => item.socketId !== socket.id);
         if (other) await offerScreen(other.socketId);
       }
-      panel(true); status('');
+      panel(true);
+      if (nativeSharing || captured?.getAudioTracks().length) status('');
     } catch (error) {
       captured?.getTracks().forEach(track => track.stop());
       if (nativeScreen && !nativeSharing) await nativeScreen.stop();
@@ -157,34 +223,88 @@ export function initDirectMedia(socket, getConversation) {
       status(error.name === 'NotAllowedError' ? 'Compartilhamento cancelado.' : error.message);
     } finally { screenStarting = false; updateShare(); }
   }
+  function destroyPlayer() {
+    clearInterval(watchTimer); watchTimer = null;
+    clearTimeout(autoplayTimer);
+    player?.destroy(); player = null; playerReady = false; loadedId = null;
+    $('dm-watch-sound').classList.add('hidden');
+  }
+  function updateWatchUi() {
+    $('dm-watch-toggle').textContent = watch?.playing ? 'Pausar' : 'Reproduzir';
+    if (!player || !playerReady) return;
+    const duration = player.getDuration?.() || 0;
+    const current = player.getCurrentTime?.() || 0;
+    const range = $('dm-watch-position');
+    if (duration) range.max = String(Math.floor(duration));
+    if (!seekingUi) range.value = String(Math.floor(current));
+    $('dm-watch-time').textContent = `${formatTime(seekingUi ? range.value : current)} / ${formatTime(duration)}`;
+    $('dm-watch-sound').classList.toggle('hidden', !player.isMuted?.());
+  }
+  // Se o navegador bloquear o vídeo com som, ele toca sem som e aparece "Ativar som".
+  function checkAutoplay() {
+    clearTimeout(autoplayTimer);
+    autoplayTimer = setTimeout(() => {
+      if (!player || !playerReady || !watch?.playing) return;
+      const playerState = player.getPlayerState();
+      if (playerState === YT.PlayerState.PLAYING || playerState === YT.PlayerState.BUFFERING || player.isMuted()) return;
+      player.mute(); player.playVideo();
+      status('O navegador bloqueou o som automático. Toque em "Ativar som".');
+      updateWatchUi();
+    }, 1500);
+  }
+  // Mantém as duas pessoas no mesmo ponto do vídeo, corrigindo atrasos de carregamento.
+  function syncWatch(force = false) {
+    if (!player || !playerReady || !watch || loadedId !== watch.videoId) return;
+    const expected = watchPosition();
+    const duration = player.getDuration?.() || 0;
+    const playerState = player.getPlayerState();
+    const buffering = playerState === YT.PlayerState.BUFFERING;
+    const playing = playerState === YT.PlayerState.PLAYING || buffering;
+    if (duration && expected >= duration - 1) {
+      if (!watch.playing && playing) player.pauseVideo();
+      return;
+    }
+    const difference = Math.abs((player.getCurrentTime?.() || 0) - expected);
+    const tolerance = force ? 0.75 : buffering ? 6 : 1;
+    // Em vídeo apenas carregado (sem tocar), seekTo faria o vídeo começar sozinho.
+    if (difference > tolerance && (watch.playing || playerState !== YT.PlayerState.CUED))
+      player.seekTo(expected, true);
+    if (watch.playing && !playing) { player.playVideo(); checkAutoplay(); }
+    else if (!watch.playing && playing) player.pauseVideo();
+  }
   async function applyWatch(next) {
     watch = next;
     $('dm-watch-controls').classList.toggle('hidden', !watch);
     $('dm-watch-player').classList.toggle('hidden', !watch);
-    if (!watch) { player?.destroy(); player = null; loadedId = null; return; }
+    if (!watch) { destroyPlayer(); return; }
     panel(true);
+    updateWatchUi();
     try {
       await loadYouTube();
       if (!watch || watch !== next || !conversationId) return;
-      const position = watch.position + (watch.playing ? (Date.now() - watch.changedAt) / 1000 : 0);
       if (!player) {
         $('dm-watch-player').replaceChildren();
         const mount = document.createElement('div'); $('dm-watch-player').append(mount);
-        player = new YT.Player(mount, { videoId: watch.videoId, playerVars: { playsinline: 1, controls: 0 },
-          events: { onReady: () => { if (watch) {
-            player.seekTo(position, true);
-            if (watch.playing) player.playVideo(); else player.pauseVideo();
-          } } } });
         loadedId = watch.videoId;
+        player = new YT.Player(mount, { videoId: watch.videoId,
+          playerVars: { playsinline: 1, controls: 0, rel: 0, disablekb: 1, start: Math.floor(watchPosition()) },
+          events: {
+            onReady: () => { playerReady = true; syncWatch(true); updateWatchUi(); },
+            onStateChange: () => updateWatchUi(),
+          } });
+        watchTicks = 0;
+        clearInterval(watchTimer);
+        watchTimer = setInterval(() => {
+          updateWatchUi();
+          if (++watchTicks % 3 === 0) syncWatch();
+        }, 1000);
       } else if (loadedId !== watch.videoId) {
         loadedId = watch.videoId;
-        player.cueVideoById({ videoId: watch.videoId, startSeconds: position });
-        if (watch.playing) player.playVideo();
-      } else {
-        player.seekTo(position, true);
-        if (watch.playing) player.playVideo(); else player.pauseVideo();
-      }
-      $('dm-watch-position').value = String(Math.floor(position));
+        const options = { videoId: watch.videoId, startSeconds: watchPosition() };
+        if (watch.playing) { player.loadVideoById(options); checkAutoplay(); }
+        else player.cueVideoById(options);
+      } else syncWatch(true);
+      updateWatchUi();
     } catch (error) { status(error.message); }
   }
   async function receiveNative({ from, type, data }) {
@@ -231,7 +351,7 @@ export function initDirectMedia(socket, getConversation) {
     await stopShare();
     if (conversationId && socket.connected) socket.emit('direct-media:leave', {});
     conversationId = null; participants = []; watch = null;
-    closePeer(); player?.destroy(); player = null; loadedId = null;
+    closePeer(); destroyPlayer();
     panel(false); updateShare();
   }
   async function open(conversation) {
@@ -244,6 +364,7 @@ export function initDirectMedia(socket, getConversation) {
       const result = await emit('join', { conversationId: conversation.id });
       conversationId = conversation.id;
       participants = result.participants; iceServers = result.iceServers || [];
+      noteServerTime(result.serverNow);
       updateShare();
       await applyWatch(result.watch);
       if (participants.some(item => item.sharing)) panel(true);
@@ -251,6 +372,7 @@ export function initDirectMedia(socket, getConversation) {
   }
   socket.on('direct-media:state', payload => {
     if (payload.conversationId !== conversationId) return;
+    noteServerTime(payload.serverNow);
     const previous = participants.find(item => item.sharing);
     participants = payload.participants;
     const other = participants.find(item => item.socketId !== socket.id);
@@ -286,6 +408,7 @@ export function initDirectMedia(socket, getConversation) {
       } else if (payload.type === 'answer') {
         await pc.setRemoteDescription({ type: 'answer', sdp: payload.data.sdp });
         for (const candidate of remoteCandidates.splice(0)) await pc.addIceCandidate(candidate).catch(() => {});
+        void tuneScreenSenders(pc);
       } else if (pc.remoteDescription) await pc.addIceCandidate(payload.data).catch(() => {});
       else if (remoteCandidates.length < 30) remoteCandidates.push(payload.data);
     } catch (error) { status(`Falha na conexão de tela: ${error.message}`); }
@@ -305,11 +428,33 @@ export function initDirectMedia(socket, getConversation) {
     try { await emit('watch', { action: 'load', videoId }); status('Vídeo aberto para as duas pessoas.'); }
     catch (error) { status(error.message); }
   });
-  for (const action of ['play', 'pause', 'stop', 'seek'])
-    $(`dm-watch-${action}`).addEventListener('click', async () => {
-      try { await emit('watch', { action, position: Number($('dm-watch-position').value) }); status(''); }
-      catch (error) { status(error.message); }
-    });
+  async function sendWatch(action, position) {
+    try {
+      const result = await emit('watch', { action, position });
+      noteServerTime(result.serverNow);
+      status('');
+    } catch (error) { status(error.message); }
+  }
+  $('dm-watch-toggle').addEventListener('click', () => {
+    if (!watch) return;
+
+    void sendWatch(watch.playing ? 'pause' : 'play');
+  });
+  $('dm-watch-stop').addEventListener('click', () => { void sendWatch('stop'); });
+  $('dm-watch-position').addEventListener('input', () => { seekingUi = true; updateWatchUi(); });
+  $('dm-watch-position').addEventListener('change', event => {
+    seekingUi = false;
+    void sendWatch('seek', Number(event.target.value));
+  });
+  $('dm-watch-sound').addEventListener('click', () => {
+    if (!player || !playerReady) return;
+    player.unMute();
+    if (watch?.playing) player.playVideo();
+    status(''); updateWatchUi();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') syncWatch(true);
+  });
   $('dm-screen-share').addEventListener('click', () => {
     if (screenStream || nativeSharing) void stopShare(); else void startShare();
   });

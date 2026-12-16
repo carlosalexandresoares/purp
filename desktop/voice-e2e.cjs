@@ -142,8 +142,18 @@ async function run() {
   await waitFor(d, `Array.from(document.querySelectorAll('audio[aria-label="Áudio da tela compartilhada"]'))
     .some(audio => !audio.muted && audio.srcObject?.getAudioTracks().some(track =>
       track.readyState === 'live' && !track.muted))`, 'D entrou durante a transmissão e recebeu áudio da tela');
+  await waitFor(a, `window.testPcs.filter(pc => pc.connectionState !== 'closed')
+    .flatMap(pc => pc.getSenders()).filter(sender => sender.track?.kind === 'video')
+    .filter(sender => sender.getParameters().encodings?.[0]?.maxBitrate === 3000000).length === 3`,
+    'banda da tela dividida entre 3 espectadores');
+  await click(b, '#voice-screen-theater');
+  await waitFor(b, "document.querySelector('#voice-screen-view').classList.contains('theater')", 'modo ampliado');
+  await click(b, '#voice-screen-theater');
+  await waitFor(b, "!document.querySelector('#voice-screen-view').classList.contains('theater')", 'saiu do modo ampliado');
+  if (await b.webContents.executeJavaScript("document.querySelector('#voice-screen-volume-wrap').classList.contains('hidden')"))
+    throw new Error('Volume da tela oculto para quem assiste');
   const captureOptions = await a.webContents.executeJavaScript('window.captureOptions');
-  if (captureOptions.audio !== true || captureOptions.systemAudio !== 'include' ||
+  if (captureOptions.audio?.echoCancellation !== false || captureOptions.systemAudio !== 'include' ||
       captureOptions.video.frameRate.max !== 30 || captureOptions.video.width.max !== 1920 ||
       captureOptions.video.height.max !== 1080)
     throw new Error('Limites de qualidade não aplicados');
@@ -179,8 +189,20 @@ async function run() {
   await waitFor(a, "document.querySelector('#voice-dock-status').textContent.includes('cancelado')",
     'permissão negada tratada');
   if ([...members.values()].some(member => member.sharing)) throw new Error('Estado da tela não foi limpo');
+  // B já compartilhou sem som; agora compartilha com som. O áudio novo precisa ir
+  // para o player da tela, e não substituir a voz de B.
+  await b.webContents.executeJavaScript('window.testCaptureAudio = true');
   await click(b, '#voice-screen-share');
   await streamVisible(a, 'A recebeu vídeo antes da reconexão');
+  await waitFor(a, `(() => {
+    const live = selector => Array.from(document.querySelectorAll(selector))
+      .flatMap(audio => audio.srcObject?.getAudioTracks() || []).filter(track => track.readyState === 'live');
+    const screen = Array.from(document.querySelectorAll('audio[aria-label="Áudio da tela compartilhada"]'))
+      .filter(audio => !audio.muted).flatMap(audio => audio.srcObject?.getAudioTracks() || [])
+      .filter(track => track.readyState === 'live');
+    const call = live('audio[aria-label="Áudio da chamada"]');
+    return screen.length > 0 && !screen.some(track => call.includes(track));
+  })()`, 'áudio de tela adicionado depois não substituiu a voz');
   await a.reload();
   await waitFor(a, 'window.voiceTestReady === true', 'A reconectou');
   await join(a);
@@ -197,7 +219,7 @@ async function run() {
   await b.webContents.executeJavaScript('window.testStopNativeShare()');
   await waitFor(a, "document.querySelector('#voice-screen-view').classList.contains('hidden')",
     'fim da transmissão Android simulada');
-  process.stdout.write('PASS: 4 clientes WebRTC, áudio da chamada e da tela, vídeo web e Android simulado, entrada tardia, paradas, reconexão, visualização e permissão negada.\n');
+  process.stdout.write('PASS: 4 clientes WebRTC, áudio da chamada e da tela, vídeo web e Android simulado, entrada tardia, paradas, reconexão, visualização, modo ampliado, banda dividida, áudio de tela adicionado depois e permissão negada.\n');
 }
 
 run().then(() => finish(0), error => {

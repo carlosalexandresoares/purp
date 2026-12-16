@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Compartilhar tela</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; display: flex; flex-direction: column; height: 100vh; background: #14182a; color: #f4edff; font: 13px "Segoe UI", system-ui, sans-serif; }
+  header { padding: 14px 16px 0; }
+  h1 { margin: 0 0 10px; font-size: 16px; }
+  .tabs { display: flex; gap: 6px; }
+  .tabs button { padding: 7px 14px; border: 1px solid #4e4a6e; border-radius: 8px 8px 0 0; background: #1d2238; color: #c9bfe3; font: inherit; cursor: pointer; }
+  .tabs button[aria-selected="true"] { background: #2a2f4b; color: #fff; border-color: #8668b2; font-weight: 700; }
+  main { flex: 1; overflow: auto; margin: 0 16px; padding: 12px; border: 1px solid #4e4a6e; border-radius: 0 10px 10px 10px; background: #1b2035; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+  .source { display: grid; gap: 6px; padding: 8px; border: 2px solid transparent; border-radius: 10px; background: #232944; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .source:hover { background: #2b3252; }
+  .source[aria-pressed="true"] { border-color: #b66cf2; background: #2f2a52; }
+  .source:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .source img, .source .blank { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; border-radius: 6px; background: #080b16; }
+  .source span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .empty { color: #b8c6d9; }
+  footer { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 16px 14px; }
+  footer label { display: flex; align-items: center; gap: 6px; }
+  footer small { flex: 1; min-width: 180px; color: #b8c6d9; }
+  footer button { padding: 8px 16px; border: 1px solid #8f75bb; border-radius: 8px; background: #3a3158; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+  footer #share { background: #7629bc; border-color: #b66cf2; }
+  footer button:disabled { opacity: .5; cursor: default; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Escolha o que deseja compartilhar</h1>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" id="tab-screen" aria-selected="true">Tela inteira</button>
+    <button type="button" role="tab" id="tab-window" aria-selected="false">Janela</button>
+  </div>
+</header>
+<main><div id="grid" class="grid" role="listbox" aria-label="Fontes disponíveis"></div></main>
+<footer>
+  <label><input type="checkbox" id="audio" checked> Compartilhar o som do computador</label>
+  <small id="hint">Use fones de ouvido para os outros não ouvirem o eco da própria voz.</small>
+  <button type="button" id="cancel">Cancelar</button>
+  <button type="button" id="share" disabled>Compartilhar</button>
+</footer>
+<script>
+  const $ = id => document.getElementById(id);
+  let sources = [];
+  let kind = 'screen';
+  let selected = null;
+  function render() {
+    const grid = $('grid');
+    grid.replaceChildren();
+    const list = sources.filter(source => source.screen === (kind === 'screen'));
+    if (!list.length) {
+      const empty = document.createElement('p');
+      empty.className = 'empty';
+      empty.textContent = kind === 'screen' ? 'Nenhuma tela encontrada.' : 'Nenhuma janela aberta encontrada.';
+      grid.append(empty);
+    }
+    for (const source of list) {
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'source';
+      button.setAttribute('aria-pressed', String(selected === source.index));
+      let preview;
+      if (source.thumbnail) { preview = document.createElement('img'); preview.src = source.thumbnail; preview.alt = ''; }
+      else { preview = document.createElement('div'); preview.className = 'blank'; }
+      const name = document.createElement('span');
+      name.textContent = source.name; name.title = source.name;
+      button.append(preview, name);
+      button.addEventListener('click', () => { selected = source.index; update(); render(); });
+      button.addEventListener('dblclick', () => { selected = source.index; share(); });
+      grid.append(button);
+    }
+  }
+  function update() {
+    const source = sources.find(item => item.index === selected);
+    $('share').disabled = !source;
+    // O Windows só envia o som do computador junto com a tela inteira.
+    const audioAllowed = !source || source.screen;
+    $('audio').disabled = !audioAllowed;
+    $('hint').textContent = audioAllowed
+      ? 'Use fones de ouvido para os outros não ouvirem o eco da própria voz.'
+      : 'O som só pode ser enviado ao compartilhar a tela inteira.';
+  }
+  function share() {
+    const source = sources.find(item => item.index === selected);
+    if (source) window.purpPicker.choose(source.index, source.screen && $('audio').checked);
+  }
+  function setKind(next) {
+    kind = next;
+    $('tab-screen').setAttribute('aria-selected', String(kind === 'screen'));
+    $('tab-window').setAttribute('aria-selected', String(kind === 'window'));
+    render();
+  }
+  $('tab-screen').addEventListener('click', () => setKind('screen'));
+  $('tab-window').addEventListener('click', () => setKind('window'));
+  $('cancel').addEventListener('click', () => window.purpPicker.cancel());
+  $('share').addEventListener('click', share);
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') window.purpPicker.cancel();
+    if (event.key === 'Enter' && !$('share').disabled && event.target.tagName !== 'BUTTON') share();
+  });
+  window.purpPicker.sources().then(list => {
+    sources = Array.isArray(list) ? list : [];
+    const screens = sources.filter(source => source.screen);
+    if (screens.length === 1) selected = screens[0].index;
+    if (!screens.length && sources.length) kind = 'window';
+    setKind(kind); update();
+  });
+</script>
+</body>
+</html>

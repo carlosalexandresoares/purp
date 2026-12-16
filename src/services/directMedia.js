@@ -20,6 +20,7 @@ function createDirectMediaService({ io, prisma, iceServers }) {
   function broadcast(session) {
     io.to(roomName(session.id)).emit('direct-media:state', {
       conversationId: session.id, participants: members(session), watch: session.watch,
+      serverNow: Date.now(),
     });
   }
   function leave(socket) {
@@ -73,7 +74,7 @@ function createDirectMediaService({ io, prisma, iceServers }) {
         bySocket.set(socket.id, entry);
         socket.join(roomName(conversationId));
         reply(callback, { success: true, participants: members(session), peers,
-          watch: session.watch, iceServers });
+          watch: session.watch, iceServers, serverNow: Date.now() });
         broadcast(session);
       } catch (error) {
         console.error('Erro ao entrar em mídia privada:', error);
@@ -139,7 +140,7 @@ function createDirectMediaService({ io, prisma, iceServers }) {
         }
       }
       broadcast(session);
-      reply(callback, { success: true, watch: session.watch });
+      reply(callback, { success: true, watch: session.watch, serverNow: Date.now() });
     });
     socket.on('disconnecting', () => leave(socket));
   }

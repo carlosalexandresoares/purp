@@ -51,6 +51,7 @@ final class PurpScreenSession {
     static PurpScreenSession get() { return INSTANCE; }
 
     private final Map<String, PeerConnection> peers = new HashMap<>();
+    private final Map<String, RtpSender> senders = new HashMap<>();
     private final Map<String, DataChannel> audioChannels = new HashMap<>();
     private final Object audioLock = new Object();
     private final Map<String, List<IceCandidate>> pending = new HashMap<>();
@@ -240,13 +241,8 @@ final class PurpScreenSession {
             if (audioChannel != null) synchronized (audioLock) { audioChannels.put(id, audioChannel); }
         }
         RtpSender sender = pc.addTrack(track, Collections.singletonList("purp-screen"));
-        if (sender != null) {
-            RtpParameters parameters = sender.getParameters();
-            if (!parameters.encodings.isEmpty()) {
-                parameters.encodings.get(0).maxBitrateBps = 5000000;
-                sender.setParameters(parameters);
-            }
-        }
+        if (sender != null) senders.put(id, sender);
+        applyBitrates();
         pc.createOffer(new BaseSdpObserver() {
             @Override public void onCreateSuccess(SessionDescription offer) {
                 pc.setLocalDescription(new BaseSdpObserver() {
@@ -286,13 +282,32 @@ final class PurpScreenSession {
         }
     }
 
+    // Cada espectador recebe uma cópia codificada da tela. A banda total é dividida entre
+    // eles (antes eram 5 Mbps fixos para cada um, o que travava a internet do celular).
+    private void applyBitrates() {
+        int viewers = Math.max(1, senders.size());
+        int bitrate = (int) Math.min(4500000, Math.max(1200000, 9000000L / viewers));
+        for (RtpSender sender : senders.values()) {
+            try {
+                RtpParameters parameters = sender.getParameters();
+                if (parameters.encodings.isEmpty()) continue;
+                parameters.encodings.get(0).maxBitrateBps = bitrate;
+                parameters.encodings.get(0).maxFramerate = 30;
+                parameters.degradationPreference = RtpParameters.DegradationPreference.MAINTAIN_FRAMERATE;
+                sender.setParameters(parameters);
+            } catch (Exception ignored) { /* O WebRTC continua adaptando a qualidade sozinho. */ }
+        }
+    }
+
     synchronized void removeViewer(String id) {
+        senders.remove(id);
         PeerConnection pc = peers.remove(id);
         DataChannel channel;
         synchronized (audioLock) { channel = audioChannels.remove(id); }
         pending.remove(id);
         if (channel != null) { channel.close(); channel.dispose(); }
         if (pc != null) { pc.close(); pc.dispose(); }
+        if (active) applyBitrates();
     }
 
     synchronized void stop() {

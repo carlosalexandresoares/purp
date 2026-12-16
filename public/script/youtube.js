@@ -8,6 +8,9 @@ let playerHostMode = null;
 let loadedVideoId = null;
 let syncReleaseTimer;
 let latestSnapshot = null;
+// Metade do tempo de ida e volta até o servidor: o quanto a posição recebida já está atrasada.
+let syncLatency = 0;
+const soundPreferenceKey = 'purpLiveSound';
 const floatingGuest = window !== window.top && new URLSearchParams(window.location.search).has('floatingGuest');
 
 function loadYouTubeAPI() {
@@ -114,13 +117,23 @@ export async function loadVideo(videoId, options = {}) {
   try {
     loadedVideoId = pending.videoId;
     if (pending.isPlaying) {
-      state.player.loadVideoById({ videoId: pending.videoId, startSeconds: pending.currentTime });
+      state.player.loadVideoById({ videoId: pending.videoId,
+        startSeconds: pending.currentTime + (state.isLiveHost ? 0 : syncLatency) });
       if (state.isLiveHost) startTimeUpdater();
     } else {
       stopTimeUpdater();
       state.player.cueVideoById({ videoId: pending.videoId, startSeconds: pending.currentTime });
     }
+    restoreViewerSound();
   } catch (error) { console.error("Não foi possível iniciar o vídeo:", error); }
+}
+
+// Quem já ativou o som não precisa tocar em "Ativar som" a cada vídeo novo.
+function restoreViewerSound() {
+  if (state.isLiveHost || !state.player?.unMute) return;
+  if (sessionStorage.getItem(soundPreferenceKey) === '1' && navigator.userActivation?.hasBeenActive === true)
+    state.player.unMute();
+  dom.viewerSound.textContent = state.player.isMuted?.() === false ? "Silenciar" : "Ativar som";
 }
 
 export function applyVideoState(videoState) {
@@ -132,11 +145,17 @@ export function applyVideoState(videoState) {
   if (!playerVisible()) return;
   if (state.isLiveHost && !videoState.force) return;
   try {
-    const target = Math.max(0, Number(videoState.currentTime) || 0);
+    const target = Math.max(0, Number(videoState.currentTime) || 0) +
+      (videoState.isPlaying && !state.isLiveHost ? syncLatency : 0);
     const difference = Math.abs(state.player.getCurrentTime() - target);
-    const playing = state.player.getPlayerState() === YT.PlayerState.PLAYING;
-    if (difference > 1.5 || playing !== Boolean(videoState.isPlaying)) holdSync();
-    if (difference > 1.5) state.player.seekTo(target, true);
+    const playerState = state.player.getPlayerState();
+    const buffering = playerState === YT.PlayerState.BUFFERING;
+    const playing = playerState === YT.PlayerState.PLAYING || buffering;
+    // Enquanto o vídeo carrega, pular de novo só reinicia o carregamento (e o atraso
+    // aumenta). Só corrige durante o carregamento se a diferença for grande.
+    const tolerance = buffering ? 6 : 1;
+    if (difference > tolerance || playing !== Boolean(videoState.isPlaying)) holdSync();
+    if (difference > tolerance) state.player.seekTo(target, true);
     if (videoState.isPlaying && !playing) state.player.playVideo();
     if (!videoState.isPlaying && playing) state.player.pauseVideo();
     if (state.isLiveHost && videoState.force && videoState.isPlaying) startTimeUpdater();
@@ -153,7 +172,7 @@ export function startTimeUpdater() {
     state.socket.emit("video-time-update", {
       roomId: state.roomId, currentTime: state.player.getCurrentTime(),
     });
-  }, 1500);
+  }, 2000);
 }
 
 export function stopTimeUpdater() {
@@ -184,7 +203,10 @@ export function stopPlayer() {
 
 function requestCurrentVideo(forceReload = false) {
   if (!state.liveActive || !state.socket.connected) return;
+  const sentAt = performance.now();
   state.socket.emit("video-sync-request", { roomId: state.roomId }, (response) => {
+    const oneWay = Math.min(1, Math.max(0, (performance.now() - sentAt) / 2000));
+    syncLatency = syncLatency ? syncLatency * 0.6 + oneWay * 0.4 : oneWay;
     if (response?.success && response.videoId) {
       if (forceReload) loadVideo(response.videoId, response);
       else applyVideoState({ ...response, force: true });
@@ -211,10 +233,20 @@ export function initializeYouTube() {
     if (!state.playerReady || !state.player || state.isLiveHost) return;
     if (state.player.isMuted()) state.player.unMute();
     else state.player.mute();
+    sessionStorage.setItem(soundPreferenceKey, state.player.isMuted() ? '0' : '1');
     if (latestSnapshot?.isPlaying && state.player.getPlayerState() !== YT.PlayerState.PLAYING) state.player.playVideo();
     dom.viewerSound.textContent = state.player.isMuted() ? "Ativar som" : "Silenciar";
   });
   window.addEventListener("pagehide", () => { state.liveActive = false; stopTimeUpdater(); });
+  // Navegadores atrasam vídeos em abas escondidas: ao voltar, sincroniza na hora.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && playerVisible() && !state.isLiveHost) requestCurrentVideo();
+  });
+  // Mede de novo o atraso de rede de tempos em tempos (e corrige a posição junto).
+  window.setInterval(() => {
+    if (state.liveActive && playerVisible() && !state.isLiveHost && document.visibilityState === "visible")
+      requestCurrentVideo();
+  }, 30000);
   state.socket.on("video-sync", (snapshot) => {
     if (!state.liveActive || !snapshot?.videoId || !playerVisible()) return;
     if (!state.isLiveHost) applyVideoState(snapshot);

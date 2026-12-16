@@ -94,6 +94,51 @@ async function serve(request, response) {
   } catch { response.writeHead(404); response.end(); }
 }
 
+// Janela própria para escolher tela ou janela, com miniaturas. A caixa de diálogo
+// anterior mostrava um botão por janela aberta, sem prévia, e ficava ilegível.
+let screenPicker = null;
+async function chooseScreenSource() {
+  if (screenPicker) { screenPicker.focus(); return null; }
+  const sources = await desktopCapturer.getSources({ types: ['screen', 'window'],
+    thumbnailSize: { width: 320, height: 180 } });
+  if (!sources.length) return null;
+  const listed = sources.map((source, index) => ({ index, name: source.name || 'Sem nome',
+    screen: source.id.startsWith('screen:'),
+    thumbnail: source.thumbnail.isEmpty() ? '' :
+      `data:image/jpeg;base64,${source.thumbnail.toJPEG(70).toString('base64')}` }));
+  return new Promise(resolve => {
+    const picker = new BrowserWindow({ parent: mainWindow, modal: true, width: 780, height: 580,
+      minWidth: 460, minHeight: 380, show: false, title: 'Compartilhar tela', icon,
+      backgroundColor: '#14182a', minimizable: false, maximizable: false, autoHideMenuBar: true,
+      webPreferences: { preload: path.join(__dirname, 'screen-picker-preload.js'), nodeIntegration: false,
+        contextIsolation: true, sandbox: true } });
+    screenPicker = picker;
+    let done = false;
+    const finish = value => {
+      if (done) return;
+      done = true;
+      ipcMain.removeHandler('purp:picker-sources');
+      ipcMain.removeListener('purp:picker-choice', onChoice);
+      screenPicker = null;
+      if (!picker.isDestroyed()) picker.destroy();
+      resolve(value);
+    };
+    function onChoice(event, choice) {
+      if (event.sender !== picker.webContents) return;
+      const source = choice && Number.isInteger(choice.index) ? sources[choice.index] : null;
+      finish(source ? { source, audio: choice.audio === true && source.id.startsWith('screen:') } : null);
+    }
+    ipcMain.handle('purp:picker-sources', event => event.sender === picker.webContents ? listed : []);
+    ipcMain.on('purp:picker-choice', onChoice);
+    picker.setMenu(null);
+    picker.on('closed', () => finish(null));
+    picker.once('ready-to-show', () => picker.show());
+    picker.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    picker.webContents.on('will-navigate', event => event.preventDefault());
+    picker.loadFile(path.join(__dirname, 'screen-picker.html')).catch(() => finish(null));
+  });
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1180, height: 780, minWidth: 380, minHeight: 540, icon,
@@ -159,15 +204,9 @@ app.whenReady().then(async () => {
   session.defaultSession.setDisplayMediaRequestHandler(async (request, callback) => {
     if (request.securityOrigin !== localOrigin || !request.userGesture) { callback(null); return; }
     try {
-      const sources = await desktopCapturer.getSources({ types: ['screen', 'window'] });
-      if (!sources.length) { callback(null); return; }
-      const choice = await dialog.showMessageBox(mainWindow, {
-        type: 'question', title: 'Compartilhar tela', message: 'Escolha o que deseja compartilhar',
-        buttons: [...sources.map(source => source.name), 'Cancelar'], cancelId: sources.length,
-      });
-      if (choice.response >= sources.length) { callback(null); return; }
-      const source = sources[choice.response];
-      callback({ video: source, ...(source.id.startsWith('screen:') ? { audio: 'loopback' } : {}) });
+      const choice = await chooseScreenSource();
+      if (!choice) { callback(null); return; }
+      callback({ video: choice.source, ...(choice.audio ? { audio: 'loopback' } : {}) });
     } catch { callback(null); }
   });
   createWindow();
