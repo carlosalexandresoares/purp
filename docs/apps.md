@@ -1,5 +1,14 @@
 # Aplicativos Purp
 
+## Beta 44: app do Android não fica mais por baixo das barras do sistema (16/12/2026)
+
+- **Barra de status e barra de gestos:** no Android 15 ou mais novo, o app era desenhado atrás da barra de status (hora, bateria) e da barra de gestos. O cabeçalho das conversas ficava por baixo da hora, e a caixa de mensagem ficava por baixo da barra de gestos. O Capacitor 8 só desvia dessas barras quando cada página trata isso sozinha, e várias telas não tratavam. Agora o próprio Android afasta o app inteiro das barras (e do teclado), então nenhuma tela, janela ou menu fica por baixo delas. As barras ficam na cor escura do app, com ícones claros.
+- **Privado:** o botão "Carregar anteriores" aparecia embaixo, entre as mensagens e a caixa de texto, cobrindo a conversa. Agora fica no topo, onde estão as mensagens antigas (rolar para cima continua carregando sozinho).
+
+Android beta 44: 59309795 bytes, SHA-256 963e703be64f2b0a36912e7c547afeeb95d50efa18abd78271c9288d0bb0a3c4, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.37: 107430003 bytes, SHA-256 1dba6e2c0d9250574eb4e88c576327fb943c2ec1769227a044cbb8a8ce4ae3bb, sem assinatura de código.
+
+**Testes:** 67 testes automatizados aprovados, compilação do Android aprovada e teste rápido do app Windows aprovado. A mudança das barras é nativa do Android e não foi vista num aparelho (não havia celular nem emulador disponível). Ela usa o mesmo método que o Capacitor já aplica em WebViews mais antigas.
+
 ## Beta 43: telas certas em todos os tamanhos de celular (16/12/2026)
 
 Todas as telas do app foram conferidas em 10 tamanhos: de 280 px de largura (capa de celulares dobráveis) a 430 px (celulares grandes), e também com o celular deitado. O que foi corrigido:

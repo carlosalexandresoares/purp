@@ -88,3 +88,5 @@ html[data-theme="light"] .dm-chat-header #dm-media-toggle{background:#7829c6;col
 
 /* A Twitch só toca se nada (nem sombra) cobrir o player. */
 body:has(.dm-watch-player:not(.hidden) .twitch-frame) :is(.dm-compose,.dm-bottom-nav){box-shadow:none!important}
+/* "Carregar anteriores" fica no topo da conversa (onde estão as mensagens antigas), centralizado e discreto. */
+#dm-more-messages{flex:none;align-self:center;margin:6px auto 0;padding:6px 14px;border-radius:999px}

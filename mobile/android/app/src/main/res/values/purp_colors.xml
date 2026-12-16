@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fundo atrás das barras do sistema: mesma cor escura do app. -->
+    <color name="purpSystemBars">#0B0716</color>
+</resources>
