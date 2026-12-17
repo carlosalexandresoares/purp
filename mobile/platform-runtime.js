@@ -29,19 +29,35 @@
       if (value?.startsWith('/api/')) node.setAttribute(name, backend + value);
     }
   };
+  // Imagens aplicadas como fundo pelo estilo (banner do perfil, capa de salas e
+  // eventos, papel de parede do chat): url("/api/...") apontaria para o próprio app.
+  const apiInStyle = /url\(\s*(["']?)\/api\//g;
+  const routeStyle = node => {
+    const style = node?.getAttribute?.('style');
+    if (!style || !style.includes('/api/')) return;
+    const routed = style.replace(apiInStyle, (_, quote) => `url(${quote}${backend}/api/`);
+    if (routed !== style) node.setAttribute('style', routed);
+  };
+  const routeAll = root => {
+    root.querySelectorAll?.('[src^="/api/"], [href^="/api/"]').forEach(routeMedia);
+    root.querySelectorAll?.('[style*="/api/"]').forEach(routeStyle);
+  };
   new MutationObserver(records => {
     for (const record of records) {
-      if (record.type === 'attributes') routeMedia(record.target);
+      if (record.type === 'attributes') {
+        if (record.attributeName === 'style') routeStyle(record.target);
+        else routeMedia(record.target);
+      }
       for (const node of record.addedNodes) {
         if (node.nodeType !== 1) continue;
         routeMedia(node);
-        node.querySelectorAll?.('[src^="/api/"], [href^="/api/"]').forEach(routeMedia);
+        routeStyle(node);
+        routeAll(node);
       }
     }
   }).observe(document, { childList: true, subtree: true, attributes: true,
-    attributeFilter: ['src', 'href'] });
-  document.addEventListener('DOMContentLoaded', () =>
-    document.querySelectorAll('[src^="/api/"], [href^="/api/"]').forEach(routeMedia));
+    attributeFilter: ['src', 'href', 'style'] });
+  document.addEventListener('DOMContentLoaded', () => routeAll(document));
   const wrapSocket = value => {
     if (typeof value !== 'function' || value.__purpWrapped) return value;
     const wrapped = (...args) => typeof args[0] === 'string'

@@ -1,5 +1,13 @@
 # Aplicativos Purp
 
+## Beta 49: banners de perfil voltam a aparecer no celular (17/12/2026)
+
+- **Banner do perfil:** no app Android, o banner de quem enviou um arquivo de imagem não aparecia (quem usou um link externo aparecia normal). O arquivo fica no servidor num endereço `/api/auth/media/...`, e o app troca esses endereços pelo do servidor só em imagens, vídeos e links. O banner é aplicado como fundo pelo estilo da página, então continuava apontando para o próprio app. Agora o app também troca esses endereços dentro dos estilos. Isso vale igualmente para capas de salas e eventos e para o papel de parede do chat, quando usam arquivos do servidor.
+
+Conferido no motor do navegador (Electron): banner enviado, papel de parede (com gradiente por cima) e elemento adicionado depois passam a apontar para o servidor; links externos não são alterados. Não testado num aparelho.
+
+Android beta 49: 59312063 bytes, SHA-256 49ddb88ca487ef108864261101a0ca1dec6086d2b1f741d81739f5a31c8c5380, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.42 (sem mudança funcional; o app do Windows já carregava os banners): 107426751 bytes, SHA-256 b6d93cda029ab5f5a757a069902d1d474960c6112d138be094bdc6e18e9da4c6, sem assinatura de código. Os dois arquivos publicados foram baixados de novo do GitHub e conferidos. 67 testes automatizados aprovados.
+
 ## Beta 48: vídeo da live numa janelinha fora do app e navegação mais leve (17/12/2026)
 
 - **Janela flutuante no Android (como a do YouTube):** com o vídeo da live na tela (na sala ou no mini player), sair do app pelo botão Início ou pelo gesto deixa o vídeo numa janelinha por cima dos outros apps. Nela aparece só o vídeo. Tocar na janelinha e em "expandir" volta ao Purp onde você estava; arrastar para fora fecha. Ao fechar, o som é cortado até você voltar ao app (o vídeo não fica tocando escondido). No Android 12 ou mais novo ela entra sozinha com animação; do 8 ao 11, entra ao apertar Início. Funciona só no app Android (a janela é do próprio sistema). Ela pode ser desligada em Configurações > Apps > Purp > Picture-in-picture.
