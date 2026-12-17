@@ -1,5 +1,20 @@
 # Aplicativos Purp
 
+## Beta 50: tela de comunidades redesenhada e sem "refresh" sozinho (17/12/2026)
+
+- **Visual da lista de chats (parte de comunidades):**
+  - Os três botões grandes (Mensagens privadas, Feed social, Próximos eventos) viraram uma linha de pílulas compactas.
+  - A caixa de busca com quatro campos virou uma barra de busca arredondada (a busca acontece enquanto você digita, ou pelo botão da lupa) e, embaixo, filtros em pílulas: categoria, ordem e "Favoritas" (que acende quando ligada).
+  - "Escolher meus interesses" virou "Meus interesses", com os temas como pílulas de tocar em vez de caixinhas.
+  - Chats privados aparecem como linhas com nome, descrição e o botão "Abrir chat", nas cores do tema.
+  - Os cartões das comunidades ficaram mais baixos no celular (capa menor).
+  - Tudo nas cores do tema escuro e do claro.
+- **"Refresh" sozinho:** a cada 15 segundos a página buscava a lista de novo do zero. Enquanto isso, a lista virava "Buscando comunidades...", encolhia e a tela pulava; quem tinha tocado em "Carregar mais" voltava para o começo. Agora a atualização roda a cada 30 segundos em segundo plano e só troca os cartões se algo mudou (nome, membros, online...), sem esvaziar a lista nem mexer na rolagem. Ela não roda enquanto você está digitando na busca ou nos interesses, nem depois de "Carregar mais".
+
+Conferido numa tela de celular (412 px), nos temas claro e escuro, com a página de verdade e dados de exemplo: nada passa da largura da tela. Não testado num aparelho.
+
+Android beta 50: 59315854 bytes, SHA-256 fd7cedcff09160fcadce5552a10449c8e4924ef9387563c451dafea5b7f1cde8, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.43: 107429960 bytes, SHA-256 dd65390dc43b694d037c3648f9cb9b937e7b7b248c0c5ff98f3eecae3fe0aa9a, sem assinatura de código. Os dois arquivos publicados foram baixados de novo do GitHub e conferidos. 67 testes automatizados aprovados.
+
 ## Beta 49: banners de perfil voltam a aparecer no celular (17/12/2026)
 
 - **Banner do perfil:** no app Android, o banner de quem enviou um arquivo de imagem não aparecia (quem usou um link externo aparecia normal). O arquivo fica no servidor num endereço `/api/auth/media/...`, e o app troca esses endereços pelo do servidor só em imagens, vídeos e links. O banner é aplicado como fundo pelo estilo da página, então continuava apontando para o próprio app. Agora o app também troca esses endereços dentro dos estilos. Isso vale igualmente para capas de salas e eventos e para o papel de parede do chat, quando usam arquivos do servidor.

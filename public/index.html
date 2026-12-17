@@ -16,6 +16,7 @@
   />
   <link rel="stylesheet" href="/style/notification-badge.css?v=1">
   <link rel="stylesheet" href="/style/community.css?v=5">
+  <link rel="stylesheet" href="/style/rooms-explore.css?v=1">
   <link rel="stylesheet" href="/style/voice.css?v=6">
   <link rel="stylesheet" href="/style/moderation.css?v=1">
 
@@ -27,7 +28,7 @@
 
   <script
     type="module"
-    src="script/script.js?v=56"
+    src="script/script.js?v=57"
   ></script>
   <link rel="icon" type="image/png" href="/image/purp-mascot.png">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -109,17 +110,23 @@
 
       <section id="private-rooms-section" class="private-rooms-section hidden" aria-label="Chats privados"><div class="rooms-section-title"><div><span class="section-kicker">SEUS ESPAÇOS</span><h2>Chats privados</h2></div></div><div id="private-rooms-grid" class="private-rooms-grid"></div></section>
       <div class="rooms-section-title" id="communities"><div><span class="section-kicker">EXPLORE</span><h2>Comunidades</h2></div><p id="rooms-total">Carregando...</p></div>
-      <a class="direct-entry" href="/direct.html">✉ Mensagens privadas</a>
-      <a class="direct-entry" href="/feed.html">✧ Feed social</a>
-      <a class="direct-entry" href="/events.html">◷ Próximos eventos</a>
+      <nav class="rooms-quick-links" aria-label="Atalhos">
+        <a class="direct-entry" href="/direct.html"><span aria-hidden="true">✉</span> Mensagens</a>
+        <a class="direct-entry" href="/feed.html"><span aria-hidden="true">✧</span> Feed</a>
+        <a class="direct-entry" href="/events.html"><span aria-hidden="true">◷</span> Eventos</a>
+      </nav>
       <form id="discover-form" class="discover-controls" role="search">
-        <label>Buscar<input id="discover-search" type="search" maxlength="80" placeholder="Nome ou descrição"></label>
-        <label>Categoria<select id="discover-topic"></select></label>
-        <label>Ordenar<select id="discover-sort"><option value="popular">Populares</option><option value="forYou">Para você</option><option value="recent">Recentes</option><option value="growing">Em crescimento</option><option value="activity">Mais ativas</option></select></label>
-        <label class="discover-favorites"><input id="discover-favorites" type="checkbox"> Favoritas</label>
-        <button type="submit">Explorar</button>
+        <div class="discover-search-row">
+          <label class="discover-search"><span class="pv-sr-only">Buscar comunidades</span><input id="discover-search" type="search" maxlength="80" placeholder="Buscar comunidades" enterkeyhint="search" autocomplete="off"></label>
+          <button type="submit" class="discover-submit" aria-label="Buscar"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="m20 20-4.2-4.2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+        </div>
+        <div class="discover-filter-row">
+          <label class="discover-chip-select"><span class="pv-sr-only">Categoria</span><select id="discover-topic"></select></label>
+          <label class="discover-chip-select"><span class="pv-sr-only">Ordenar</span><select id="discover-sort"><option value="popular">Populares</option><option value="forYou">Para você</option><option value="recent">Recentes</option><option value="growing">Em crescimento</option><option value="activity">Mais ativas</option></select></label>
+          <label class="discover-favorites"><input id="discover-favorites" type="checkbox"> <span aria-hidden="true">★</span> Favoritas</label>
+        </div>
       </form>
-      <details class="discover-interests"><summary>Escolher meus interesses</summary><p>Selecione categorias para encontrar comunidades em “Para você”.</p><form id="discover-interests-form"><div id="discover-interests-options"></div><button type="submit">Salvar interesses</button><span id="discover-interests-status" role="status"></span></form></details>
+      <details class="discover-interests"><summary>Meus interesses</summary><p>Escolha temas para receber sugestões em “Para você”.</p><form id="discover-interests-form"><div id="discover-interests-options"></div><button type="submit">Salvar interesses</button><span id="discover-interests-status" role="status"></span></form></details>
       <div class="public-rooms-grid" id="public-rooms-grid"><p class="rooms-loading">Carregando chats...</p></div>
       <button id="discover-more" type="button" class="discover-more hidden">Carregar mais</button>
     </div>

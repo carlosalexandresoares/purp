@@ -6,7 +6,7 @@ import { initializeYouTube, stopTimeUpdater } from "./youtube.js?v=15";
 import { initializeLive } from "./live.js?v=16";
 import { initializeMiniPlayer, openSitePage } from './mini-player.js?v=13';
 import { initializeMentions } from './mentions.js?v=1';
-import { initializeCommunity, loadDiscover, loadTopics } from './community.js?v=10';
+import { initializeCommunity, loadDiscover, loadTopics, refreshDiscover } from './community.js?v=11';
 import { initializeVoice } from './voice.js?v=6';
 import { initializeModeration, setModerationMembers } from './moderation-ui.js?v=2';
 import { renderRoomAdminExtras } from './room-admin-extras.js?v=1';
@@ -225,11 +225,15 @@ async function loadRooms() {
   }
 }
 
-async function loadPrivateRooms() {
+let privateRoomsSignature = '';
+async function loadPrivateRooms({ quiet = false } = {}) {
   const section = document.getElementById('private-rooms-section');
   const list = document.getElementById('private-rooms-grid');
   try {
     const { rooms } = await roomRequest('/api/rooms/private');
+    const signature = JSON.stringify(rooms.map(room => [room.id, room.name, room.description, room.membersCount]));
+    if (quiet && signature === privateRoomsSignature) return;
+    privateRoomsSignature = signature;
     list.replaceChildren();
     section.classList.toggle('hidden', !rooms.length);
     for (const room of rooms) {
@@ -241,7 +245,7 @@ async function loadPrivateRooms() {
       open.addEventListener('click', () => enterRoom(room.id));
       card.append(title, description, open); list.append(card);
     }
-  } catch (error) { section.classList.remove('hidden'); list.textContent = error.message; }
+  } catch (error) { if (quiet) return; section.classList.remove('hidden'); list.textContent = error.message; }
 }
 
 async function acceptInvite(code) {
@@ -533,6 +537,9 @@ else void loadRooms();
 void loadAuthenticatedUser().then(() => {
   document.querySelectorAll('.site-admin-link').forEach(link => link.classList.toggle('hidden', !state.currentUser?.isSiteAdmin));
 });
+// Mantém a lista de chats em dia sem recarregar a tela (antes ela piscava e pulava).
 window.setInterval(() => {
-  if (!state.roomId && document.visibilityState === "visible") loadRooms();
-}, 15000);
+  if (state.roomId || document.visibilityState !== "visible") return;
+  void loadPrivateRooms({ quiet: true });
+  void refreshDiscover();
+}, 30000);

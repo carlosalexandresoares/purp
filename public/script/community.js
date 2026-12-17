@@ -81,18 +81,53 @@ function renderRoom(room) {
   return card;
 }
 
-export async function loadDiscover(reset = true) {
-  const seq = ++discoverSeq;
-  if (reset) { discoverPage = 1; $('public-rooms-grid').textContent = 'Buscando comunidades...'; }
-  const query = new URLSearchParams({ page: String(discoverPage), sort: $('discover-sort').value });
+function discoverQuery(page) {
+  const query = new URLSearchParams({ page: String(page), sort: $('discover-sort').value });
   if ($('discover-search').value.trim()) query.set('search', $('discover-search').value.trim());
   if ($('discover-topic').value) query.set('topic', $('discover-topic').value);
   if ($('discover-favorites').checked) query.set('favorites', 'true');
+  return query;
+}
+// Resumo do que está na tela: a atualização automática só redesenha se algo mudou.
+const discoverSignature = rooms => JSON.stringify(rooms.map(room => [room.id, room.name, room.description, room.banner,
+  room.category, room.topic, room.members, room.onlineCount, room.growth, room.isMember, room.isFavorite, room.interestMatch]));
+let shownSignature = '';
+let shownQuery = '';
+
+// Atualização em segundo plano (a cada pouco tempo, na lista de chats): não esvazia a
+// lista, não mexe na rolagem e não desfaz o "Carregar mais".
+export async function refreshDiscover() {
+  if (discoverPage > 2 || document.activeElement?.closest?.('#discover-form, #discover-interests-form')) return;
+  const query = discoverQuery(1);
+  if (query.toString() !== shownQuery) return;
+  const seq = discoverSeq;
+  try {
+    const { rooms, hasMore } = await api(`/discover?${query}`);
+    if (seq !== discoverSeq || query.toString() !== shownQuery) return;
+    const signature = discoverSignature(rooms);
+    if (signature === shownSignature) return;
+    shownSignature = signature;
+    const grid = $('public-rooms-grid');
+    const scroll = document.scrollingElement?.scrollTop ?? 0;
+    grid.style.minHeight = `${grid.offsetHeight}px`;
+    grid.replaceChildren(...rooms.map(renderRoom));
+    if (!rooms.length) grid.textContent = 'Nenhuma comunidade encontrada.';
+    requestAnimationFrame(() => { grid.style.minHeight = ''; if (document.scrollingElement) document.scrollingElement.scrollTop = scroll; });
+    $('rooms-total').textContent = `${rooms.length}${hasMore ? '+' : ''} ${rooms.length === 1 ? 'comunidade' : 'comunidades'}`;
+    $('discover-more').classList.toggle('hidden', !hasMore);
+    discoverPage = hasMore ? 2 : 1;
+  } catch { /* Sem conexão agora: a lista atual continua na tela. */ }
+}
+
+export async function loadDiscover(reset = true) {
+  const seq = ++discoverSeq;
+  if (reset) { discoverPage = 1; $('public-rooms-grid').textContent = 'Buscando comunidades...'; }
+  const query = discoverQuery(discoverPage);
   $('discover-more').disabled = true;
   try {
     const { rooms, hasMore } = await api(`/discover?${query}`);
     if (seq !== discoverSeq) return;
-    if (reset) $('public-rooms-grid').replaceChildren();
+    if (reset) { $('public-rooms-grid').replaceChildren(); shownQuery = query.toString(); shownSignature = discoverSignature(rooms); }
     for (const room of rooms) $('public-rooms-grid').append(renderRoom(room));
     if (!$('public-rooms-grid').childElementCount) $('public-rooms-grid').textContent = 'Nenhuma comunidade encontrada.';
     const count = $('public-rooms-grid').querySelectorAll('.community-card').length;
@@ -227,7 +262,10 @@ export function initializeCommunity() {
       if ($('discover-sort').value === 'forYou') await loadDiscover(); }
     catch (error) { $('discover-interests-status').textContent = error.message; }
   });
-  $('discover-form').addEventListener('submit', event => { event.preventDefault(); void loadDiscover(); });
+  $('discover-form').addEventListener('submit', event => { event.preventDefault(); clearTimeout(searchTimer); void loadDiscover(); });
+  // A busca acontece enquanto a pessoa digita (sem precisar de botão).
+  let searchTimer;
+  $('discover-search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => loadDiscover(), 400); });
   for (const id of ['discover-topic', 'discover-sort', 'discover-favorites']) $(id).addEventListener('change', () => loadDiscover());
   $('discover-more').addEventListener('click', () => loadDiscover(false));
   document.querySelectorAll('[data-community-tab]').forEach(button => button.addEventListener('click', () => openTab(button.dataset.communityTab)));
