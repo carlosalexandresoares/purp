@@ -1,6 +1,6 @@
 import state from "./state.js";
 import dom from "./dom.js";
-import { syncMiniPlayer, hideMiniPlayer } from './mini-player.js?v=12';
+import { syncMiniPlayer, hideMiniPlayer } from './mini-player.js?v=13';
 import { PlayerState, TwitchPlayer, describeMedia, isTwitch, jumpToLiveEdge, loadTwitch, playerIsLive } from './media-source.js';
 
 let apiPromise;

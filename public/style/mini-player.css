@@ -6,7 +6,7 @@
 /* Mini player: só o vídeo, sem cabeçalho nem botões (como o do YouTube).
    Uma camada transparente por cima recebe o toque (volta ao chat) e o arraste. */
 .mini-player-tap { display: none; }
-.app-screen .youtube-container.mini-mode.active { position: fixed; z-index: 120; top: auto; right: max(12px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); left: auto; display: block; width: min(340px, calc(100vw - 24px)); height: auto; max-height: none; padding: 0; border: 0; border-radius: 12px; background: #000; box-shadow: 0 14px 40px #000b; overflow: hidden; }
+.app-screen .youtube-container.mini-mode.active { position: fixed; z-index: 120; top: auto; right: max(12px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); left: auto; display: block; width: min(340px, calc(100vw - 24px)); height: auto; max-height: none; padding: 0; border: 0; border-radius: 12px; background: #000; box-shadow: 0 4px 14px #0009; overflow: hidden; }
 .app-screen .youtube-container.mini-mode.active.twitch-mode { padding-top: 0; }
 .youtube-container.mini-mode .mini-player-tap { display: block; position: absolute; z-index: 12; inset: 0; cursor: pointer; touch-action: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 .youtube-container.mini-mode .mini-player-tap:focus-visible { outline: 3px solid #b48cff; outline-offset: -3px; border-radius: 12px; }
@@ -20,3 +20,15 @@
   .mini-player-notice { bottom: max(20px, env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) { .app-screen .youtube-container.mini-mode.active { transition: none; } }
+/* Outra tela aberta por cima da sala (live no mini player): o chat da sala fica
+   escondido e com as animações paradas, só o vídeo continua sendo desenhado. */
+body.site-view-open .app-screen { visibility: hidden; }
+body.site-view-open .app-screen * { animation-play-state: paused !important; }
+body.site-view-open .app-screen .youtube-container.active { visibility: visible; }
+/* Janela flutuante do Android (fora do app): só o vídeo, ocupando a janelinha toda. */
+html.native-pip body * { visibility: hidden !important; }
+html.native-pip, html.native-pip body { background: #000 !important; overflow: hidden !important; }
+html.native-pip .youtube-container.active { position: fixed !important; z-index: 2147483000 !important; inset: 0 !important; display: block !important; width: 100vw !important; height: 100vh !important; max-height: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: #000 !important; box-shadow: none !important; transform: none !important; }
+html.native-pip .youtube-container.active, html.native-pip .youtube-container.active .youtube-stage, html.native-pip .youtube-container.active .youtube-stage * { visibility: visible !important; }
+html.native-pip .youtube-container.active .youtube-stage { width: 100% !important; height: 100% !important; max-height: none !important; aspect-ratio: auto !important; border-radius: 0 !important; }
+html.native-pip .youtube-container .player-actions, html.native-pip .youtube-container .close-yt, html.native-pip .youtube-container .mini-player-tap, html.native-pip .youtube-container .viewer-overlay { display: none !important; }

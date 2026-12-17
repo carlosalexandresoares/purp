@@ -6,6 +6,7 @@ const preferenceKey = 'floatingVideoEnabled';
 const allowedPages = new Set(['/index.html', '/', '/perfil.html', '/editar-perfil.html', '/communities.html', '/room.html', '/admin.html', '/direct.html']);
 let initialized = false;
 let noticeTimer;
+let mutedByPipClose = false;
 
 export function floatingEnabled() {
   return localStorage.getItem(preferenceKey) !== 'false';
@@ -29,6 +30,8 @@ function resetPosition() {
 
 export function syncMiniPlayer() {
   const player = dom.youtubeContainer;
+  // Android: com vídeo da live na tela, sair do app abre a janela flutuante.
+  window.PurpNativePip?.setAvailable(state.liveActive && player.classList.contains('active'));
   if (!state.liveActive) {
     player.classList.remove('mini-mode');
     resetPosition();
@@ -56,8 +59,38 @@ export function hideMiniPlayer() {
 export function returnToProjection() {
   const view = $('site-view');
   view.classList.add('hidden');
+  setSiteViewOpen(false);
   $('site-frame').removeAttribute('src');
   hideMiniPlayer();
+}
+
+function setSiteViewOpen(open) {
+  // Com outra tela aberta por cima, o chat da sala não precisa ser desenhado
+  // (nem as animações dele): sobra fôlego para a tela nova e para o vídeo.
+  document.body.classList.toggle('site-view-open', open);
+}
+
+// Janela flutuante do Android: nela aparece só o vídeo. Se a pessoa fechar a
+// janelinha, o som é cortado até ela voltar ao app.
+function bindNativePip() {
+  const native = window.PurpNativePip;
+  if (!native) return;
+  const restoreSound = () => {
+    if (!mutedByPipClose) return;
+    mutedByPipClose = false;
+    try { state.player?.unMute?.(); } catch { /* Player indisponível. */ }
+  };
+  native.onChange(({ active, dismissed }) => {
+    document.documentElement.classList.toggle('native-pip', active);
+    if (active) { restoreSound(); return; }
+    if (!dismissed) return;
+    try {
+      if (state.player?.isMuted?.() === false) { state.player.mute(); mutedByPipClose = true; }
+    } catch { /* Player indisponível. */ }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && !document.documentElement.classList.contains('native-pip')) restoreSound();
+  });
 }
 
 export function openSitePage(address) {
@@ -71,6 +104,7 @@ export function openSitePage(address) {
   if ((url.pathname === '/' || url.pathname === '/index.html') && url.searchParams.has('sala')) url.searchParams.set('floatingGuest', '1');
   showMiniPlayer();
   $('site-view').classList.remove('hidden');
+  setSiteViewOpen(true);
   $('site-frame').src = url.pathname + url.search + url.hash;
   return true;
 }
@@ -152,4 +186,6 @@ export function initializeMiniPlayer() {
     if (event.key === 'authToken' && !event.newValue) location.href = '/login.html';
   });
   bindTapAndDrag();
+  bindNativePip();
+  window.addEventListener('pagehide', () => window.PurpNativePip?.setAvailable(false));
 }

@@ -1,5 +1,14 @@
 # Aplicativos Purp
 
+## Beta 48: vídeo da live numa janelinha fora do app e navegação mais leve (17/12/2026)
+
+- **Janela flutuante no Android (como a do YouTube):** com o vídeo da live na tela (na sala ou no mini player), sair do app pelo botão Início ou pelo gesto deixa o vídeo numa janelinha por cima dos outros apps. Nela aparece só o vídeo. Tocar na janelinha e em "expandir" volta ao Purp onde você estava; arrastar para fora fecha. Ao fechar, o som é cortado até você voltar ao app (o vídeo não fica tocando escondido). No Android 12 ou mais novo ela entra sozinha com animação; do 8 ao 11, entra ao apertar Início. Funciona só no app Android (a janela é do próprio sistema). Ela pode ser desligada em Configurações > Apps > Purp > Picture-in-picture.
+- **Travadas ao navegar com o mini player:** as outras telas abrem por cima da sala, mas o chat da sala continuava sendo desenhado por trás, inclusive as animações (como os nomes com arco-íris). Agora, enquanto outra tela está aberta, o chat fica escondido e com as animações paradas; só o vídeo continua. A sombra do mini player também ficou mais leve.
+
+Conferido com o estilo real do app: na janelinha (320×180) o vídeo ocupa tudo e o resto (barra, botões, chat) some. O APK tem `supportsPictureInPicture` ligado. A janela flutuante é nativa do Android e não foi testada num aparelho (não havia celular nem emulador disponível).
+
+Android beta 48: 59311751 bytes, SHA-256 15a2a4369d28a75626736bb3a841bd89632f9b32f033a0d37ac2935d68a2a41a, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.41: 107426770 bytes, SHA-256 685ebeaf484acf08aed97d46b7f1b53c3562ce345a46f8c7b86ca25ddb41af63, sem assinatura de código. Os dois arquivos publicados foram baixados de novo do GitHub e conferidos. 67 testes automatizados aprovados.
+
 ## Beta 47: mini player só com o vídeo, sem PiP e sem reações (17/12/2026)
 
 - **Mini player:** ao sair da sala com a live tocando, o vídeo agora fica sozinho num cantinho, sem o quadro com nome da sala, host e botões. Tocar no vídeo volta ao chat da sala; arrastar muda o vídeo de lugar. Ele fica acima da barra de baixo e do botão de escrever.
