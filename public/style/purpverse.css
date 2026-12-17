@@ -401,14 +401,14 @@ html[data-theme="light"] body:has(main > nav + h1) a { color: var(--pv-primary);
 .pv-shell :is(.feed-layout, .game-page, .events-page, .notifications-shell, .profile-page, .edit-page, .dm-shell, .rooms-container) { min-width: 0; }
 .pv-shell :is(.pv-card, .feed-card, .event-card, .game-card, .notification-row, .profile-card, .dm-message, .message) { overflow-wrap: anywhere; }
 .pv-shell :is(.feed-card, .event-card, .profile-card, .game-card) img:not(.feed-avatar img) { max-width: 100%; }
-.pv-shell :is(.feed-dialog, .event-dialog, .dm-dialog, .profile-dialog, .room-info-dialog, .wallpaper-dialog, .content-report-dialog, .projection-dialog, .pip-help-dialog)[open] {
+.pv-shell :is(.feed-dialog, .event-dialog, .dm-dialog, .profile-dialog, .room-info-dialog, .wallpaper-dialog, .content-report-dialog, .projection-dialog)[open] {
   box-sizing: border-box;
   max-width: calc(100vw - 24px);
   max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   overflow: auto;
   overscroll-behavior: contain;
 }
-.pv-shell :is(.feed-dialog, .event-dialog, .dm-dialog, .profile-dialog, .room-info-dialog, .wallpaper-dialog, .content-report-dialog, .projection-dialog, .pip-help-dialog) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { max-width: 100%; min-width: 0; }
+.pv-shell :is(.feed-dialog, .event-dialog, .dm-dialog, .profile-dialog, .room-info-dialog, .wallpaper-dialog, .content-report-dialog, .projection-dialog) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { max-width: 100%; min-width: 0; }
 .room-options-menu, .message-actions { max-width: calc(100vw - 16px); }
 .message-actions { width: min(220px, calc(100vw - 16px)); max-height: min(65dvh, 440px); overflow-y: auto; }
 .message-actions button { min-height: 40px; }

@@ -2,7 +2,6 @@
 import state from './state.js';
 import dom from './dom.js';
 
-const REACTIONS = ['❤️', '😂', '🔥', '👏', '😮', '😢', '🎉', '💜'];
 let roles = new Map();
 let assignments = new Map();
 let loadedRoom = null;
@@ -73,41 +72,7 @@ function entryEffect({ username, effect, self }) {
   setTimeout(() => banner.remove(), 4200);
 }
 
-/* ---------- Reações flutuantes na projeção ---------- */
-function reactionLayer() {
-  const stage = document.querySelector('#youtube-container .youtube-stage');
-  if (!stage) return null;
-  let layer = stage.querySelector('.pt-reaction-layer');
-  if (!layer) { layer = document.createElement('div'); layer.className = 'pt-reaction-layer'; layer.setAttribute('aria-hidden', 'true'); stage.append(layer); }
-  return layer;
-}
-function floatReaction(emoji) {
-  const layer = reactionLayer();
-  if (!layer || layer.childElementCount > 40) return;
-  const bubble = document.createElement('span'); bubble.className = 'pt-float'; bubble.textContent = emoji;
-  bubble.style.left = `${8 + Math.random() * 84}%`;
-  bubble.style.setProperty('--drift', `${Math.round(Math.random() * 60 - 30)}px`);
-  bubble.style.animationDuration = `${2.6 + Math.random() * 1.4}s`;
-  layer.append(bubble);
-  bubble.addEventListener('animationend', () => bubble.remove());
-}
-function reactionBar() {
-  const container = document.getElementById('youtube-container');
-  if (!container || container.querySelector('.pt-reaction-bar')) return;
-  const bar = document.createElement('div'); bar.className = 'pt-reaction-bar'; bar.setAttribute('aria-label', 'Reagir ao vídeo');
-  for (const emoji of REACTIONS) {
-    const button = document.createElement('button'); button.type = 'button'; button.textContent = emoji; button.setAttribute('aria-label', `Reagir com ${emoji}`);
-    button.addEventListener('click', () => {
-      if (!state.liveActive) return;
-      state.socket.emit('projection-reaction', { roomId: state.roomId, emoji });
-    });
-    bar.append(button);
-  }
-  container.querySelector('.youtube-stage')?.after(bar);
-}
-
 export function initializeChatExtras() {
-  reactionBar();
   new MutationObserver(records => {
     if (!roles.size || loadedRoom !== state.roomId) return;
     for (const record of records) for (const node of record.addedNodes) if (node.nodeType === 1) decorateRole(node);
@@ -117,5 +82,4 @@ export function initializeChatExtras() {
   state.socket.on('room-rules-updated', ({ roomId, slowModeSeconds }) => { if (roomId === state.roomId) slowModeNotice(slowModeSeconds); });
   state.socket.on('room-permissions', () => { if (document.getElementById('pt-slowmode')?.textContent) void loadExtras(); });
   state.socket.on('room-entry-effect', payload => { if (payload.roomId === state.roomId) entryEffect(payload); });
-  state.socket.on('projection-reaction', payload => { if (payload.roomId === state.roomId) floatReaction(payload.emoji); });
 }

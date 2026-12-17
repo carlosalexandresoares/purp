@@ -55,7 +55,7 @@
 
   // Estilos dos recursos novos (stories, temas, reações...) em todas as páginas.
   if (!document.querySelector('link[data-purp-extras]')) {
-    const extras = document.createElement('link'); extras.rel = 'stylesheet'; extras.href = '/style/purp-extras.css?v=13';
+    const extras = document.createElement('link'); extras.rel = 'stylesheet'; extras.href = '/style/purp-extras.css?v=14';
     extras.dataset.purpExtras = '1'; document.head.append(extras);
   }
 
@@ -384,6 +384,14 @@
     return anchor;
   }
 
+  // Com a live no mini player, as outras telas abrem num quadro por cima da
+  // sala. Esse quadro precisa do menu, senão não dá para ir a lugar nenhum.
+  function insideMiniPlayerFrame() {
+    try {
+      return window.parent.document.getElementById('site-frame')?.contentWindow === window;
+    } catch { return false; }
+  }
+
   function init() {
     const path = location.pathname;
     const auth = path.endsWith('/login.html') || path.endsWith('/cadastro.html');
@@ -391,7 +399,7 @@
       document.querySelector('.auth-card-heading')?.prepend(themeButton());
       return;
     }
-    if (window !== window.top || path.endsWith('/pip-host.html')) return;
+    if (window !== window.top && !insideMiniPlayerFrame()) return;
     const policy = path.endsWith('/rules.html') || path.endsWith('/privacy.html');
     if (policy) {
       document.body.prepend(themeButton());

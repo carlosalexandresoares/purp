@@ -1,5 +1,16 @@
 # Aplicativos Purp
 
+## Beta 47: mini player só com o vídeo, sem PiP e sem reações (17/12/2026)
+
+- **Mini player:** ao sair da sala com a live tocando, o vídeo agora fica sozinho num cantinho, sem o quadro com nome da sala, host e botões. Tocar no vídeo volta ao chat da sala; arrastar muda o vídeo de lugar. Ele fica acima da barra de baixo e do botão de escrever.
+- **Menu sumindo:** com a live no mini player, as outras telas (lista de chats, perfil, privado...) abriam sem a barra de baixo, e não dava para ir a lugar nenhum. Essas telas abrem num quadro por cima da sala, e o menu não era montado dentro de quadros. Agora ele aparece normalmente.
+- **PiP retirado:** no celular, o botão PiP colocava o vídeo em tela cheia sem jeito de sair, a não ser fechando o app. O botão, a janela de ajuda do PiP e a página `pip-host.html` foram removidos (o "Janela flutuante" da transmissão de tela da chamada de voz continua).
+- **Reações retiradas:** a fileira de emojis embaixo do vídeo e os emojis subindo no vídeo saíram. O servidor ainda aceita o evento antigo, para não dar erro em quem estiver com uma versão anterior.
+
+Conferido numa tela de celular (412×915) com o estilo real do app: o mini player mostra só o vídeo (240×135), acima do botão de escrever e da barra, e o toque no meio do vídeo cai na camada que volta ao chat. Não testado num aparelho.
+
+Android beta 47: 59304718 bytes, SHA-256 3ca939f3ef89bee84ed79470c1e19a72663976e038629322ca1b6d2c3c4c4aa3, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.40: 107426010 bytes, SHA-256 86e780449b43e485560ed545d7875d6d25bebcfafaa3d2b015cc22896fa2de28, sem assinatura de código. Os dois arquivos publicados foram baixados de novo do GitHub e conferidos. 67 testes automatizados aprovados.
+
 ## Beta 46: imagens do privado abrem em tela cheia (16/12/2026)
 
 - **Privado:** tocar numa imagem enviada no privado agora abre em tela cheia, como no chat da sala. Para fechar, toque em qualquer lugar, no botão ✕ ou aperte Esc. Figurinhas continuam pequenas. Fotos de visualização única seguem o fluxo próprio delas e ainda só podem ser vistas uma vez.

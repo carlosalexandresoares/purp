@@ -1,6 +1,6 @@
 import state from "./state.js";
 import dom from "./dom.js";
-import { syncMiniPlayer, hideMiniPlayer, setPipResyncHandler, handleExternalPipError } from './mini-player.js?v=11';
+import { syncMiniPlayer, hideMiniPlayer } from './mini-player.js?v=12';
 import { PlayerState, TwitchPlayer, describeMedia, isTwitch, jumpToLiveEdge, loadTwitch, playerIsLive } from './media-source.js';
 
 let apiPromise;
@@ -97,7 +97,7 @@ async function ensurePlayer(videoId, autoplay = false) {
         onReady,
         onStateChange: handlePlayerStateChange,
         onError: (event) => {
-          if (!handleExternalPipError(event.data)) console.error("Erro do YouTube:", event.data);
+          console.error("Erro do YouTube:", event.data);
         },
       },
     });
@@ -258,7 +258,6 @@ function togglePlayer(visible) {
 }
 
 export function initializeYouTube() {
-  setPipResyncHandler(() => requestCurrentVideo(true));
   dom.closeYT.addEventListener("click", () => togglePlayer(false));
   dom.btnYoutube?.addEventListener("click", () => togglePlayer(!playerVisible()));
   dom.togglePlayerButton.addEventListener("click", () => togglePlayer(!playerVisible()));

@@ -65,6 +65,6 @@
   .rooms-screen, .profile-page { padding-bottom: calc(75px + env(safe-area-inset-bottom)); }
   body.mobile-keyboard-open .mobile-bottom-nav { display: none; }
   body.mobile-keyboard-open .app-screen .container-chat { padding-bottom: 6px; }
-  .app-screen .youtube-container.mini-mode.active { bottom: max(70px, calc(env(safe-area-inset-bottom) + 62px)); }
+  .app-screen .youtube-container.mini-mode.active { bottom: calc(env(safe-area-inset-bottom) + 156px); }
   body.mobile-keyboard-open .app-screen .youtube-container.mini-mode.active { bottom: 8px; }
 }
