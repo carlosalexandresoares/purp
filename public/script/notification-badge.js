@@ -33,7 +33,8 @@
   }
 
   // Ícone da aba com a bolinha vermelha e o número de não lidas.
-  const FAVICON_URL = '/image/purp-mascot.png';
+  // Ícone pequeno (64 px): desenhar o número em cima da imagem de 512 px custava ~150 ms por tela.
+  const FAVICON_URL = '/image/purp-mascot-64.png';
   let faviconBase = null;
   let faviconShown = -1;
   function iconLink() {
@@ -46,6 +47,8 @@
     faviconShown = count;
     // O ícone do app instalado também mostra o número, onde o sistema permitir.
     if ('setAppBadge' in navigator) (count ? navigator.setAppBadge(count) : navigator.clearAppBadge()).catch(() => {});
+    // Nos apps (Android e Windows) não há aba com ícone: desenhar o número só gastaria tempo.
+    if (window.Capacitor?.isNativePlatform?.() || window.purpDesktop) return;
     const link = iconLink();
     if (!count) { link.type = 'image/png'; link.href = FAVICON_URL; return; }
     const draw = () => {
@@ -73,9 +76,10 @@
       link.type = 'image/png';
       link.href = canvas.toDataURL('image/png');
     };
-    if (faviconBase?.complete && faviconBase.naturalWidth) return draw();
+    const later = () => (window.requestIdleCallback || setTimeout)(draw);
+    if (faviconBase?.complete && faviconBase.naturalWidth) return later();
     if (!faviconBase) { faviconBase = new Image(); faviconBase.src = FAVICON_URL; }
-    faviconBase.addEventListener('load', draw, { once: true });
+    faviconBase.addEventListener('load', later, { once: true });
   }
   function showCount(count) { applyTitle(); setFaviconBadge(count); }
 
@@ -88,7 +92,7 @@
     return notification.category === 'CHAT' && Boolean(room) && target.searchParams.get('sala') === room;
   }
   function playSound() {
-    import('/script/chat-sound.js?v=1').then(sound => sound.playSound()).catch(() => {});
+    import('/script/chat-sound.js?v=2').then(sound => sound.playSound()).catch(() => {});
   }
 
   // Aviso na tela quando a janela não está em foco (como no Chat-Ruvolo).

@@ -493,7 +493,7 @@ html[data-theme="light"] body:has(main > nav + h1) a { color: var(--pv-primary);
 
 /* Separador de dia nas conversas (salas e privadas), como no Chat-Ruvolo. */
 .day-sep { display: flex; justify-content: center; margin: 10px 0 6px; pointer-events: none; }
-.day-sep span { padding: 5px 11px; border: 1px solid #ffffff14; border-radius: 8px; background: #1d1330e6; color: #cdbbe6; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; box-shadow: 0 4px 14px #0005; backdrop-filter: blur(4px); }
+.day-sep span { padding: 5px 11px; border: 1px solid #ffffff14; border-radius: 8px; background: #1d1330e6; color: #cdbbe6; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; box-shadow: 0 4px 14px #0005; }
 html[data-theme="light"] .day-sep span { border-color: #c7a6e5; background: #fffffff0; color: #5b3d7a; box-shadow: 0 3px 10px #5f438122; }
 #messages > .day-sep, #dm-messages > .day-sep { align-self: stretch; flex: none; }
 
@@ -524,3 +524,16 @@ html[data-theme="light"] .day-sep span { border-color: #c7a6e5; background: #fff
 .likes-more { margin: 0 16px 14px; padding: 9px; border: 1px solid var(--pv-border); border-radius: 10px; background: var(--pv-surface-2); color: var(--pv-text); font-weight: 800; cursor: pointer; }
 .likes-more.hidden { display: none; }
 .post-likers { border: 0; background: none; color: var(--pv-lilac); font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- Sensação de app: troca de tela suave e resposta ao toque ---------- */
+/* Trocar de tela faz uma transição curta (em vez do clarão de página recarregando);
+   a barra de baixo fica parada durante a troca. Navegadores sem suporte ignoram. */
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .16s; animation-timing-function: ease-out; }
+.pv-mnav { view-transition-name: pv-mnav; }
+::view-transition-group(pv-mnav) { animation-duration: 0s; }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+/* Sem o retângulo azul do Android ao tocar; o próprio botão responde afundando de leve. */
+:where(a, button, summary, label, [role="button"]) { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+:where(.pv-mnav a, .pv-mnav button, .pv-fab, .pv-button, .rooms-quick-links a, .discover-submit, .enter-room-button, .private-room-card button, .create-room-button, #chat-form button, .dm-compose button, .feed-compose button, .favorite-room, .discover-chip-select, .discover-favorites, #discover-interests-options label) { transition: transform .12s ease, background-color .15s, border-color .15s, color .15s; }
+:where(.pv-mnav a, .pv-mnav button, .pv-fab, .pv-button, .rooms-quick-links a, .discover-submit, .enter-room-button, .private-room-card button, .create-room-button, #chat-form button, .dm-compose button, .feed-compose button, .favorite-room, .discover-chip-select, .discover-favorites, #discover-interests-options label):active { transform: scale(.94); }

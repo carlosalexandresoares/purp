@@ -27,8 +27,9 @@ html[data-app-theme] .pv-sidebar a[aria-current="page"], html[data-app-theme] .p
 .pt-name-neon { color: #ff5fd2 !important; text-shadow: 0 0 6px #ff5fd2aa, 0 0 14px #ff5fd255; }
 .pt-name-fire, .pt-name-rainbow { background-clip: text; -webkit-background-clip: text; color: transparent !important; -webkit-text-fill-color: transparent; }
 .pt-name-fire { background-image: linear-gradient(90deg, #fde047, #f97316, #ef4444); }
-.pt-name-rainbow { background-image: linear-gradient(90deg, #f87171, #fbbf24, #4ade80, #38bdf8, #a78bfa, #f472b6, #f87171); background-size: 300% 100%; animation: pt-rainbow 4s linear infinite; }
-@keyframes pt-rainbow { to { background-position: 300% 0; } }
+/* A cor gira pelo filtro (feito pela placa de vídeo), sem redesenhar o nome a cada quadro. */
+.pt-name-rainbow { background-image: linear-gradient(90deg, #f87171, #fbbf24, #4ade80, #38bdf8, #a78bfa, #f472b6); animation: pt-rainbow 4s linear infinite; will-change: filter; }
+@keyframes pt-rainbow { to { filter: hue-rotate(360deg); } }
 html[data-theme="light"] .pt-name-gold { color: #b45309 !important; } html[data-theme="light"] .pt-name-ice { color: #0e7490 !important; }
 
 /* ---------- Mensagens: editada, encaminhada, edição, falha ---------- */
@@ -338,7 +339,7 @@ html[data-theme="light"] .pt-action-menu > button.pt-action-danger { color: #c02
   .mobile-bottom-nav, .dm-bottom-nav, .notification-bottom-nav, .pv-mobile-nav { display: none !important; }
   /* Barra flutuante de vidro, só com ícones. Ao rolar para baixo encolhe para uma bolinha
      com a tela atual, e o botão de escrever desce para o lado dela. */
-  .pv-mnav { --pv-mnav-h: 62px; position: fixed; z-index: 60; bottom: calc(10px + env(safe-area-inset-bottom)); left: max(12px, env(safe-area-inset-left)); display: flex; align-items: center; width: calc(100% - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right))); height: var(--pv-mnav-h); padding: 5px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--pv-text) 12%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--pv-surface) 62%, transparent); -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6); box-shadow: 0 10px 34px #05010d66; transition: width .32s cubic-bezier(.2, .8, .2, 1), padding .32s; }
+  .pv-mnav { --pv-mnav-h: 62px; position: fixed; z-index: 60; bottom: calc(10px + env(safe-area-inset-bottom)); left: max(12px, env(safe-area-inset-left)); display: flex; align-items: center; width: calc(100% - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right))); height: var(--pv-mnav-h); padding: 5px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--pv-text) 12%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--pv-surface) 62%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5); box-shadow: 0 10px 34px #05010d66; transition: width .32s cubic-bezier(.2, .8, .2, 1), padding .32s; }
   .pv-mnav :is(a, button) { position: relative; flex: 1 1 0; display: grid; place-items: center; min-width: 0; height: 100%; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--pv-text); font: inherit; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: flex-grow .32s cubic-bezier(.2, .8, .2, 1), opacity .2s, background .15s; }
   .pv-mnav small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .pv-mnav .pv-nav-icon { position: relative; display: grid; place-items: center; }

@@ -3,7 +3,7 @@
 // imagens com progresso, som e aviso de conexão.
 import state from './state.js';
 import dom from './dom.js';
-import { playSound, soundOn, setSound } from './chat-sound.js?v=1';
+import { playSound, soundOn, setSound } from './chat-sound.js?v=2';
 import { replyToId, clearReply, seedMediaUrl } from './chat-rich.js?v=14';
 import { preparePhoto } from './photo-prep.js?v=1';
 

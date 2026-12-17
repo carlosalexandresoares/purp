@@ -1,7 +1,7 @@
 import state from "./state.js";
 import dom from "./dom.js";
 import { initializeRichChat, enhanceMessage, navigateTo } from './chat-rich.js?v=14';
-import { initializeLiveChat, sendText, decorate, place, forget, afterHistory } from './chat-live.js?v=5';
+import { initializeLiveChat, sendText, decorate, place, forget, afterHistory } from './chat-live.js?v=6';
 import { watchDaySeparators } from './day-separators.js?v=1';
 import { initializeChatExtras } from './chat-extras.js?v=3';
 
@@ -344,6 +344,11 @@ function setLevel(element, level) {
   else element.textContent = `LV ${level}`;
 }
 
+// Enquanto o histórico é montado, as mensagens entram sem rolar a tela uma a uma
+// (cada rolagem obrigava o celular a recalcular o chat inteiro): rola uma vez no fim.
+let renderingHistory = false;
+const nearBottom = () => dom.messages.scrollHeight - dom.messages.scrollTop - dom.messages.clientHeight < 160;
+
 function addMessage(messageData, { prepend = false } = {}) {
   if (
     !messageData?.user ||
@@ -352,7 +357,7 @@ function addMessage(messageData, { prepend = false } = {}) {
     return;
   }
   const pendingCopy = messageData.pending || messageData.failed;
-  if (!pendingCopy && [...dom.messages.querySelectorAll('.message')].some(element => element.dataset.messageId === messageData.id)) {
+  if (!pendingCopy && messageData.id && dom.messages.querySelector(`.message[data-message-id="${CSS.escape(String(messageData.id))}"]`)) {
     forget(messageData);
     return;
   }
@@ -513,11 +518,14 @@ function addMessage(messageData, { prepend = false } = {}) {
   if (!pendingCopy) enhanceMessage(messageElement, messageData, headerElement, textElement);
   decorate(messageElement, messageData, pendingCopy ? textElement : null);
 
-  if (place(messageElement, messageData, prepend)) return;
+  // Mensagem nova só puxa o chat para baixo se você já estava no fim (ou se é sua):
+  // quem está lendo mensagens antigas não perde o lugar.
+  const follow = !prepend && !renderingHistory && (isCurrentUser || nearBottom());
+  if (place(messageElement, messageData, prepend)) { if (follow) dom.messages.scrollTop = dom.messages.scrollHeight; return; }
   if (prepend) dom.messages.prepend(messageElement);
   else dom.messages.appendChild(messageElement);
 
-  if (!prepend) dom.messages.scrollTop = dom.messages.scrollHeight;
+  if (follow) dom.messages.scrollTop = dom.messages.scrollHeight;
 }
 
 export function initializeChat() {
@@ -547,7 +555,10 @@ export function initializeChat() {
 
       dom.messages.innerHTML = "";
 
-      history.forEach(message => addMessage(message));
+      renderingHistory = true;
+      try { history.forEach(message => addMessage(message)); }
+      finally { renderingHistory = false; }
+      dom.messages.scrollTop = dom.messages.scrollHeight;
       afterHistory(history);
       const messageId = new URLSearchParams(location.search).get('mensagem');
       if (messageId && state.roomId) void navigateTo(messageId);

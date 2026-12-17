@@ -1,5 +1,25 @@
 # Aplicativos Purp
 
+## Beta 51: Purp mais fluido (17/12/2026)
+
+Todas as telas foram medidas como num celular intermediário (tela de 412 px, processador 4 vezes mais lento), com um servidor local e um banco de testes descartável cheio de dados de exemplo (6 contas, 9 comunidades, 880 mensagens nas salas, 60 posts e 600 mensagens privadas). Nada foi feito no banco de produção. O que foi corrigido:
+
+- **Chat da sala abrindo travado:** ao abrir, cada uma das mensagens do histórico rolava a tela até o fim no momento em que entrava, e o navegador recalculava o chat inteiro a cada uma. Agora o histórico é montado de uma vez e rola uma vez só. A maior travada ao abrir caiu de 1,1 s para 0,3 s (no celular simulado).
+- **Mensagem nova puxando a tela:** quem estava lendo mensagens antigas era jogado para o fim a cada mensagem que chegava. Agora o chat só desce se você já estava no fim ou se a mensagem é sua (como no WhatsApp).
+- **Primeiro toque ou primeira letra travando:** no primeiro toque da tela o app preparava o som de mensagem nova, o que travava esse toque (~160 ms no celular simulado). Agora isso é feito logo depois, quando o aparelho está livre; o som continua funcionando.
+- **Contador de notificações no ícone da aba:** desenhar o número usava a imagem do mascote em 512 px (~150 ms por tela). Agora usa uma cópia de 64 px, fica para quando o aparelho estiver livre, e nem roda nos apps (lá não há aba com ícone).
+- **Menos trabalho na carga das telas:** medidas da tela (teclado aberto, altura) que obrigavam o navegador a montar a página antes da hora passaram para o primeiro quadro, e a formatação de números da projeção só é preparada quando é usada.
+- **Rolagem mais leve:** a barra de baixo lia medidas da página a cada evento de rolagem; agora lê uma vez por quadro. O desfoque atrás da barra ficou menor, o desfoque invisível atrás dos separadores de dia saiu, e o nome arco-íris passou a girar as cores pela placa de vídeo (antes o nome era redesenhado a cada quadro).
+- **Sensação de app:** a troca entre telas tem uma transição curta (em vez do clarão branco de página recarregando), com a barra de baixo parada; os botões principais afundam de leve ao toque, e sumiu o retângulo azul do Android ao tocar.
+
+**Medido, mas não mudado:** conectar ao servidor direto por WebSocket foi testado no servidor de verdade e ficou mais lento (≈1 s contra ≈0,5 s do jeito atual), então ficou como está. A rolagem já estava a 60 quadros por segundo em todas as telas.
+
+**Medidas (celular simulado, soma das travadas ao abrir / maior travada):** chat da sala 1,7 s / 1,1 s → 1,0 s / 0,33 s; lista de chats (visita repetida) 0,35 s / 0,15 s → 0,28 s / 0,11 s; perfil 0,6 s → 0,36 s; demais telas abaixo de 0,4 s. Nenhum erro de JavaScript em nenhuma tela. Digitação sem travadas no chat, no privado e no feed.
+
+**Conferido no chat com mensagens de verdade pelo servidor:** abre no fim; mensagem de outra pessoa acompanha quando você está no fim; não puxa a tela quando você está lendo antigas; mensagem sua leva ao fim; sem duplicadas; sem erros. Não testado num aparelho.
+
+Android beta 51: 59325390 bytes, SHA-256 082ffdd8b37eaa5f3ed9e87b6993d9d2132f434964b1e2f64bb03484979c02c3, mesma assinatura debug das betas anteriores (8a42be1cbb59e3e4fbd1b3e5d87fd502790414d505ad6ffca99413737521fc65). Windows 0.1.44: 107438940 bytes, SHA-256 0dcaa3a2a188f73244d61a31d96fffcd65f100cfd8444b85cbba6094cced1e61, sem assinatura de código. Os dois arquivos publicados foram baixados de novo do GitHub e conferidos. 67 testes automatizados aprovados.
+
 ## Beta 50: tela de comunidades redesenhada e sem "refresh" sozinho (17/12/2026)
 
 - **Visual da lista de chats (parte de comunidades):**

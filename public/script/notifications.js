@@ -1,4 +1,4 @@
-import { soundOn, setSound, playSound } from './chat-sound.js?v=1';
+import { soundOn, setSound, playSound } from './chat-sound.js?v=2';
 const $ = id => document.getElementById(id);
 const token = localStorage.getItem('authToken');
 if (!token) location.replace('/login.html');

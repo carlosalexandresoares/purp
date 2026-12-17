@@ -13,8 +13,24 @@ function unlockAudio() {
     if (audioContext.state === 'suspended') audioContext.resume();
   } catch { /* áudio indisponível */ }
 }
-// Navegadores só liberam o áudio depois de uma interação do usuário.
-['pointerdown', 'keydown', 'touchstart'].forEach(event => document.addEventListener(event, unlockAudio, { passive: true }));
+// Navegadores só liberam o áudio depois de uma interação do usuário. Criar o áudio
+// leva um tempo: é feito logo depois do toque (não durante), para o primeiro toque ou
+// a primeira letra digitada não travar. Depois de liberado, para de escutar.
+const unlockEvents = ['pointerdown', 'keydown', 'touchstart'];
+let unlockScheduled = false;
+function unlockSoon() {
+  if (unlockScheduled) return;
+  unlockScheduled = true;
+  // Quando o aparelho estiver ocioso (até 1 s depois), ainda dentro do tempo em que o
+  // navegador considera o toque válido para liberar o som.
+  const later = window.requestIdleCallback ? fn => requestIdleCallback(fn, { timeout: 1000 }) : fn => setTimeout(fn, 50);
+  later(() => {
+    unlockScheduled = false;
+    unlockAudio();
+    if (audioContext?.state === 'running') unlockEvents.forEach(event => document.removeEventListener(event, unlockSoon));
+  });
+}
+unlockEvents.forEach(event => document.addEventListener(event, unlockSoon, { passive: true }));
 
 export function playSound(force = false) {
   if (!force && (!soundOn() || Date.now() - lastSound < 1500)) return;

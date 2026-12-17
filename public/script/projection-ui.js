@@ -1,7 +1,9 @@
 import state from './state.js';
 
 const $ = id => document.getElementById(id);
-const number = new Intl.NumberFormat('pt-BR');
+// Preparado só quando o relatório da projeção é exibido (criar na carga custava tempo à toa).
+let numberFormat = null;
+const number = { format: value => (numberFormat ||= new Intl.NumberFormat('pt-BR')).format(value) };
 let shownLiveId = null;
 let currentReportId = null;
 let reportPage = 1;

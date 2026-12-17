@@ -1,9 +1,9 @@
 import state from "./state.js";
 import { fetchWithTimeout } from './request-timeout.js';
 import { loadAuthenticatedUser } from "./auth.js?v=5";
-import { initializeChat } from "./chat.js?v=22";
+import { initializeChat } from "./chat.js?v=23";
 import { initializeYouTube, stopTimeUpdater } from "./youtube.js?v=15";
-import { initializeLive } from "./live.js?v=16";
+import { initializeLive } from "./live.js?v=17";
 import { initializeMiniPlayer, openSitePage } from './mini-player.js?v=13';
 import { initializeMentions } from './mentions.js?v=1';
 import { initializeCommunity, loadDiscover, loadTopics, refreshDiscover } from './community.js?v=11';
@@ -131,7 +131,7 @@ function syncMobileViewport() {
 }
 window.visualViewport?.addEventListener("resize", syncMobileViewport);
 window.addEventListener("resize", syncMobileViewport);
-syncMobileViewport();
+requestAnimationFrame(syncMobileViewport);
 
 async function roomRequest(url, options = {}) {
   const response = await fetch(url, {

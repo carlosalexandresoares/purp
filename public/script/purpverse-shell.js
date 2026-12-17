@@ -55,7 +55,7 @@
 
   // Estilos dos recursos novos (stories, temas, reações...) em todas as páginas.
   if (!document.querySelector('link[data-purp-extras]')) {
-    const extras = document.createElement('link'); extras.rel = 'stylesheet'; extras.href = '/style/purp-extras.css?v=14';
+    const extras = document.createElement('link'); extras.rel = 'stylesheet'; extras.href = '/style/purp-extras.css?v=15';
     extras.dataset.purpExtras = '1'; document.head.append(extras);
   }
 
@@ -427,7 +427,8 @@
       const syncKeyboard = () => document.body.classList.toggle('mobile-keyboard-open',
         window.innerHeight - window.visualViewport.height > 140);
       window.visualViewport.addEventListener('resize', syncKeyboard);
-      syncKeyboard();
+      // Medir na carga obrigava o navegador a montar a página antes da hora: mede no próximo quadro.
+      requestAnimationFrame(syncKeyboard);
     }
     const composer = document.querySelector('.app-screen .container-chat');
     if (composer && 'ResizeObserver' in window) {
@@ -489,16 +490,25 @@
       collapse(false);
     }, true);
     // Encolhe ao rolar para baixo e volta ao rolar para cima (ou perto do topo).
+    // As medidas são lidas uma vez por quadro (não a cada evento de rolagem), para não
+    // obrigar o navegador a recalcular a página no meio da rolagem.
     const last = new WeakMap();
-    document.addEventListener('scroll', event => {
-      const target = event.target === document ? document.scrollingElement : event.target;
-      if (!(target instanceof Element) || target.scrollHeight - target.clientHeight < 160) return;
+    let pendingTarget = null;
+    const measure = () => {
+      const target = pendingTarget; pendingTarget = null;
+      if (!target || target.scrollHeight - target.clientHeight < 160) return;
       const y = target.scrollTop;
       const previous = last.has(target) ? last.get(target) : y;
       last.set(target, y);
       const delta = y - previous;
       if (Math.abs(delta) < 6) return;
       collapse(y > 40 && delta > 0);
+    };
+    document.addEventListener('scroll', event => {
+      const target = event.target === document ? document.scrollingElement : event.target;
+      if (!(target instanceof Element)) return;
+      if (!pendingTarget) requestAnimationFrame(measure);
+      pendingTarget = target;
     }, { capture: true, passive: true });
     if (location.hash === '#publicar') setTimeout(() => composeAction().run(), 300);
   }

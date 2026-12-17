@@ -1,5 +1,5 @@
 import { initDirectMedia } from './direct-media.js?v=3';
-import { soundOn, setSound, playSound } from './chat-sound.js?v=1';
+import { soundOn, setSound, playSound } from './chat-sound.js?v=2';
 import { watchDaySeparators } from './day-separators.js?v=1';
 import { preparePhoto } from './photo-prep.js?v=1';
 import { openForward, inlineEdit, messageFlags, canEdit, openActionMenu, bindMessageMenu } from './message-tools.js?v=2';

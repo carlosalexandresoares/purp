@@ -1,6 +1,6 @@
 import state from "./state.js";
 import dom from "./dom.js";
-import { initializeProjectionUi, syncProjectionUi, onProjectionEnded } from './projection-ui.js';
+import { initializeProjectionUi, syncProjectionUi, onProjectionEnded } from './projection-ui.js?v=2';
 import { syncMiniPlayer, projectionFinished } from './mini-player.js?v=13';
 
 import {
