@@ -1901,7 +1901,10 @@ async function startServer() {
   // O Render precisa receber uma resposta HTTP enquanto o banco inicializa.
   // Se o PostgreSQL estiver indisponível no cold start, esperar aqui antes de
   // listen() deixa até a página estática e o health check presos no loading.
-  server.listen(PORT, '0.0.0.0', () => console.log(`Servidor rodando na porta ${PORT}`));
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`Servidor rodando na porta ${PORT}`);
+    require('./services/keepAlive').startKeepAlive();
+  });
 
   void initializeDatabaseState();
 }
