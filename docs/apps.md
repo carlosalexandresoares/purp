@@ -1,5 +1,20 @@
 # Aplicativos Purp
 
+## Beta 52: Netflix, Crunchyroll, HBO Max e Prime Video no assistir junto (27/12/2026)
+
+- **Como funciona:** quem iniciou a live toca no logo do serviço (Projeção > Gerenciar), entra na própria conta e dá play. Quem está na sala vê "Entrar e assistir", entra na conta dele e o vídeo abre no mesmo ponto. Cada pessoa precisa da própria assinatura: o vídeo vem direto do serviço e não passa pelo Purp.
+- **Controle:** só quem iniciou a live pausa, toca, pula e troca de episódio. O servidor recusa comandos de outras pessoas, e uma pausa ou salto feito por quem assiste é desfeito em seguida.
+- **Sincronia:** diferença acima de 1,5 s é corrigida com um salto; abaixo disso, acelerando ou freando de leve. Se o vídeo do apresentador trava ou entra em anúncio, a sala espera. Anúncio só na conta de quem assiste: ele sincroniza quando acabar.
+- **Senha:** é digitada no site do serviço. O Purp coloca nele só `public/script/streaming-driver.js`, que lê e comanda o player.
+- **Android:** o site abre por cima do palco da sala (`PurpStreamingPlugin`), na versão para computador, porque a de celular só manda instalar o app do serviço. Precisa do Android System WebView atualizado.
+- **Windows:** o Electron não toca vídeo protegido (não traz o Widevine), então o serviço abre numa janela do Chrome (ou do Edge, se não houver Chrome) com perfil separado, comandada pelo app (`desktop/streaming.js`). Enquanto ela está aberta, usa uma porta de depuração local, acessível só no próprio computador.
+- **Site e iPhone:** não têm como comandar esses serviços; aparece o aviso para usar o app.
+- **Limites:** no Prime Video o endereço é o da temporada inteira, então cada pessoa precisa abrir o mesmo episódio (o app avisa qual). Catálogo e idioma mudam por país e plano. Os serviços podem mudar o site ou recusar o aparelho a qualquer momento.
+
+**Situação em 27/12/2026:** publicado só no servidor e no site. Android beta 52 e Windows 0.1.45 ainda não foram publicados: falta a chave de assinatura das betas anteriores e o `google-services.json` para o APK, e o envio dos arquivos ao GitHub. Os manifestos continuam na beta 51 / 0.1.44.
+
+Conferido: sincronia no Chrome e no Edge com um vídeo simulado (diferença de cerca de 0,05 s), os quatro sites reais abrindo com suporte a vídeo protegido, e a sala com duas contas de teste. Não testado: reprodução com contas reais dos serviços, nem o app Android num aparelho (só compilado).
+
 ## Beta 51: Purp mais fluido (17/12/2026)
 
 Todas as telas foram medidas como num celular intermediário (tela de 412 px, processador 4 vezes mais lento), com um servidor local e um banco de testes descartável cheio de dados de exemplo (6 contas, 9 comunidades, 880 mensagens nas salas, 60 posts e 600 mensagens privadas). Nada foi feito no banco de produção. O que foi corrigido:

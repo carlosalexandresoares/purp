@@ -28,7 +28,7 @@
 
   <script
     type="module"
-    src="script/script.js?v=58"
+    src="script/script.js?v=59"
   ></script>
   <link rel="icon" type="image/png" href="/image/purp-mascot.png">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -363,6 +363,15 @@
               id="host-controls"
               class="host-controls hidden"
             >
+              <span class="streaming-services-title" id="streaming-services-title">Assistir junto com a sua conta</span>
+              <div class="streaming-services" role="group" aria-labelledby="streaming-services-title">
+                <button type="button" class="streaming-service" data-streaming-service="netflix" aria-label="Assistir junto na Netflix" title="Netflix"><img src="/image/streaming/netflix.svg" alt=""><span>Netflix</span></button>
+                <button type="button" class="streaming-service" data-streaming-service="crunchyroll" aria-label="Assistir junto na Crunchyroll" title="Crunchyroll"><img src="/image/streaming/crunchyroll.svg" alt=""><span>Crunchyroll</span></button>
+                <button type="button" class="streaming-service" data-streaming-service="hbo" aria-label="Assistir junto na HBO Max" title="HBO Max"><img src="/image/streaming/hbo.svg" alt=""><span>HBO Max</span></button>
+                <button type="button" class="streaming-service" data-streaming-service="prime" aria-label="Assistir junto no Prime Video" title="Prime Video"><img src="/image/streaming/prime.svg" alt=""><span>Prime Video</span></button>
+              </div>
+              <p class="streaming-services-hint">Cada pessoa entra com a própria assinatura. Só você pausa e pula.</p>
+
               <label for="live-video-link">
                 Adicionar vídeo ou live (YouTube ou Twitch)
               </label>

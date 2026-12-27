@@ -1,7 +1,9 @@
 import state from "./state.js";
 import dom from "./dom.js";
-import { syncMiniPlayer, hideMiniPlayer } from './mini-player.js?v=13';
+import { syncMiniPlayer, hideMiniPlayer, returnToProjection } from './mini-player.js?v=13';
 import { PlayerState, TwitchPlayer, describeMedia, isTwitch, jumpToLiveEdge, loadTwitch, playerIsLive } from './media-source.js';
+import { isStreaming } from './streaming-source.js';
+import { hideStreaming, initializeStreaming, showStreaming, streamingActive } from './streaming.js';
 
 let apiPromise;
 let playerPromise;
@@ -127,6 +129,17 @@ export async function loadVideo(videoId, options = {}) {
   if (floatingGuest || !videoId || !state.liveActive) return;
   const currentTime = Math.max(0, Number(options.currentTime) || 0);
   const isPlaying = options.isPlaying !== false;
+  if (isStreaming(videoId)) {
+    // Netflix e afins tocam no site do próprio serviço, não no player do palco.
+    if (state.player) teardownPlayer();
+    state.pendingVideoState = null;
+    latestSnapshot = null;
+    showStreaming({ videoId, currentTime, isPlaying });
+    updatePlayerButton();
+    syncMiniPlayer();
+    return;
+  }
+  hideStreaming();
   state.pendingVideoState = { videoId, currentTime, isPlaying };
   latestSnapshot = state.pendingVideoState;
   dom.youtubeContainer.classList.add("active");
@@ -135,7 +148,7 @@ export async function loadVideo(videoId, options = {}) {
   await ensurePlayer(videoId, isPlaying);
   if (!state.liveActive || !state.playerReady) return;
   const pending = state.pendingVideoState;
-  if (!pending) return;
+  if (!pending || streamingActive()) return;
   // Se outra fonte (YouTube x Twitch) chegou enquanto o player carregava, monta o player certo.
   if ((isTwitch(pending.videoId) ? "twitch" : "youtube") !== playerKind) return loadVideo(pending.videoId, pending);
   state.pendingVideoState = null;
@@ -165,6 +178,7 @@ function restoreViewerSound() {
 
 export function applyVideoState(videoState) {
   if (floatingGuest || !videoState?.videoId || !state.liveActive) return;
+  if (isStreaming(videoState.videoId)) return loadVideo(videoState.videoId, { ...videoState, isPlaying: Boolean(videoState.isPlaying) });
   latestSnapshot = videoState;
   if (!state.playerReady || loadedVideoId !== videoState.videoId || playerHostMode !== Boolean(state.isLiveHost)) {
     return loadVideo(videoState.videoId, videoState);
@@ -225,6 +239,7 @@ export function updatePlayerButton() {
 }
 
 export function stopPlayer() {
+  hideStreaming();
   stopTimeUpdater();
   state.pendingVideoState = null;
   loadedVideoId = null;
@@ -235,7 +250,7 @@ export function stopPlayer() {
 }
 
 function requestCurrentVideo(forceReload = false) {
-  if (!state.liveActive || !state.socket.connected) return;
+  if (!state.liveActive || !state.socket.connected || streamingActive()) return;
   const sentAt = performance.now();
   state.socket.emit("video-sync-request", { roomId: state.roomId }, (response) => {
     const oneWay = Math.min(1, Math.max(0, (performance.now() - sentAt) / 2000));
@@ -258,6 +273,7 @@ function togglePlayer(visible) {
 }
 
 export function initializeYouTube() {
+  if (!floatingGuest) initializeStreaming({ onTap: returnToProjection });
   dom.closeYT.addEventListener("click", () => togglePlayer(false));
   dom.btnYoutube?.addEventListener("click", () => togglePlayer(!playerVisible()));
   dom.togglePlayerButton.addEventListener("click", () => togglePlayer(!playerVisible()));

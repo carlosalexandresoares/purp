@@ -1,6 +1,6 @@
 {
   "name": "purp-desktop",
-  "version": "0.1.44",
+  "version": "0.1.45",
   "private": true,
   "description": "Aplicativo Windows do Purp",
   "main": "main.js",
@@ -27,9 +27,11 @@
     "files": [
       "main.js",
       "preload.js",
+      "streaming.js",
       "screen-picker.html",
       "screen-picker-preload.js",
-      "package.json"
+      "package.json",
+      "!node_modules/project/**"
     ],
     "extraResources": [
       {

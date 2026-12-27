@@ -99,3 +99,36 @@
 
   border-radius: 50%;
 }
+
+/* Netflix, Crunchyroll, HBO Max e Prime Video: botões com logo do apresentador. */
+.streaming-services-title { font-size: 12px; font-weight: 800; }
+.streaming-services { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.streaming-service { display: grid; justify-items: center; align-content: center; gap: 7px; min-width: 0; min-height: 74px; padding: 10px 6px; border: 1px solid #3b4058; border-radius: 12px; background: #0b0d15; color: #fff; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+.app-screen .live-panel .streaming-service, .app-screen .live-panel .streaming-service:hover { background: #0b0d15; color: #fff; }
+.app-screen .live-panel .streaming-service:hover { border-color: #a98be6; background: #1b2033; }
+.streaming-service:focus-visible { outline: 3px solid #b48cff; outline-offset: 2px; }
+.streaming-service img { display: block; width: 100%; max-width: 62px; height: 28px; object-fit: contain; }
+.streaming-services-hint { margin: 0 0 8px; font-size: 12px; opacity: .8; }
+/* Palco: convite para entrar com a conta; a faixa embaixo mostra a sincronia. O serviço
+   (no Android) fica por cima do palco, então os botões do vídeo sobem para uma faixa própria. */
+.youtube-container.streaming-mode:not(.mini-mode),
+.app-screen .chat-area:has(.youtube-container.active:not(.mini-mode)) .youtube-container.active.streaming-mode { padding-top: 50px; }
+.app-screen .youtube-container.mini-mode.active.streaming-mode { padding-top: 0; }
+.youtube-container.streaming-mode .viewer-overlay, .youtube-container.streaming-mode #youtube-frame { display: none; }
+.streaming-card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px 16px; box-sizing: border-box; background: #0b0d15; color: #fff; text-align: center; overflow: hidden; }
+.streaming-card-logo { width: 96px; height: 40px; flex: 0 1 40px; min-height: 0; object-fit: contain; }
+.streaming-card-text { margin: 0; max-width: 42ch; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+.streaming-bar { flex: none; display: flex; align-items: center; gap: 8px; width: min(100%, 640px); min-height: 46px; padding: 4px 10px; box-sizing: border-box; color: #fff; font-size: 12px; }
+.streaming-bar .live-button { min-height: 34px; padding: 6px 10px; font-size: 12px; white-space: nowrap; }
+.streaming-status { flex: 1; min-width: 0; line-height: 1.35; }
+.streaming-card .hidden, .streaming-bar.hidden, .streaming-bar .hidden { display: none; }
+.youtube-container.mini-mode .streaming-bar, html.native-pip .streaming-bar { display: none !important; }
+.mini-mode .streaming-card .live-button { display: none; }
+@media (max-width: 620px) {
+  .app-screen .youtube-container.streaming-mode.active:not(.mini-mode) { max-height: calc(28dvh + 96px); }
+  .streaming-service { font-size: 10px; }
+}
+@media (min-width: 900px) {
+  .streaming-service { grid-auto-flow: column; justify-content: center; align-items: center; gap: 10px; min-height: 46px; padding: 6px 10px; font-size: 12px; }
+  .streaming-service img { width: 50px; height: 24px; }
+}

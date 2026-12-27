@@ -28,7 +28,7 @@ const roomReceipts = require('./services/roomReceipts');
 const { loadSocketUser } = require('./services/socketUser');
 const notificationRoutes = require('./routes/notificationRoutes');
 const downloads = require('./routes/downloadRoutes');
-const { validMediaKey } = require('./services/mediaKey');
+const { validMediaKey, validStreamingKey } = require('./services/mediaKey');
 const communityRoutes = require('./routes/communityRoutes');
 const eventRoutes = require('./routes/eventRoutes');
 const eventReminders = require('./services/eventReminders');
@@ -529,6 +529,10 @@ async function playNextVideo(
     };
   }
 
+  // Netflix e afins: cada pessoa ainda vai abrir o serviço, então o relógio só anda
+  // quando o player do apresentador começar a tocar.
+  const startPlaying = !validStreamingKey(nextItem.videoId);
+
   await prisma.$transaction([
     prisma.playlistItem.updateMany({
       where: {
@@ -558,7 +562,7 @@ async function playNextVideo(
         currentVideoId:
           nextItem.videoId,
         currentTime: 0,
-        isPlaying: true,
+        isPlaying: startPlaying,
       },
     }),
   ]);
@@ -566,7 +570,7 @@ async function playNextVideo(
   liveState.currentVideoId =
     nextItem.videoId;
 
-  setLiveClock(liveState, 0, true);
+  setLiveClock(liveState, 0, startPlaying);
 
   await emitUpdatedPlaylist(
     roomId
@@ -582,7 +586,7 @@ async function playNextVideo(
       title:
         nextItem.title,
       currentTime: 0,
-      isPlaying: true,
+      isPlaying: startPlaying,
     }
   );
 
@@ -591,6 +595,37 @@ async function playNextVideo(
     finished: false,
     item: nextItem,
   };
+}
+
+/**
+ * O apresentador abriu um título na Netflix, Crunchyroll, HBO Max ou Prime Video:
+ * ele passa a ser o vídeo da sala na hora (sem fila), pausado até o player dele tocar.
+ */
+async function selectStreamingVideo(roomId, userId, videoId, title) {
+  const liveState = liveStates[roomId];
+  if (liveState.currentVideoId === videoId) {
+    // Mesmo vídeo com o nome descoberto depois (ou outro episódio na mesma página do Prime Video).
+    if (!title) return;
+    const renamed = await prisma.playlistItem.updateMany({ where: { liveId: liveState.liveId, status: "PLAYING",
+      videoId, OR: [{ title: null }, { title: { not: title } }] }, data: { title } });
+    if (renamed.count) await emitUpdatedPlaylist(roomId);
+    return;
+  }
+  await settleProjection(roomId);
+  const last = await prisma.playlistItem.findFirst({ where: { liveId: liveState.liveId },
+    orderBy: { position: "desc" }, select: { position: true } });
+  await prisma.$transaction([
+    prisma.playlistItem.updateMany({ where: { liveId: liveState.liveId, status: "PLAYING" }, data: { status: "PLAYED" } }),
+    prisma.playlistItem.create({ data: { liveId: liveState.liveId, addedById: userId, videoId, title,
+      position: (last?.position || 0) + 1, status: "PLAYING" } }),
+    prisma.liveSession.update({ where: { id: liveState.liveId },
+      data: { currentVideoId: videoId, currentTime: 0, isPlaying: false } }),
+  ]);
+  if (liveStates[roomId] !== liveState) return;
+  liveState.currentVideoId = videoId;
+  setLiveClock(liveState, 0, false);
+  await emitUpdatedPlaylist(roomId);
+  io.to(roomId).emit("live-video-changed", { videoId, title, currentTime: 0, isPlaying: false });
 }
 
 /*
@@ -1410,12 +1445,12 @@ io.on("connection", (socket) => {
 
         if (
           !normalizedRoomId ||
-          !validMediaKey(normalizedVideoId)
+          !(validMediaKey(normalizedVideoId) || validStreamingKey(normalizedVideoId))
         ) {
           return callback?.({
             success: false,
             message:
-              "Link inválido. Use um vídeo ou live do YouTube, ou um canal ou vídeo da Twitch.",
+              "Link inválido. Use YouTube, Twitch ou o link do player da Netflix, Crunchyroll, HBO Max ou Prime Video.",
           });
         }
 
@@ -1532,6 +1567,27 @@ io.on("connection", (socket) => {
       }
     }
   );
+
+  socket.on("stream-select", async ({ roomId, videoId, title } = {}, callback) => {
+    try {
+      const id = normalizeRoomId(roomId);
+      if (!id || !socket.rooms.has(id) || !isLiveHost(id, socket.user.id)) {
+        return callback?.({ success: false, message: "Somente quem iniciou a live pode escolher o que assistir." });
+      }
+      if (!validStreamingKey(videoId)) return callback?.({ success: false, message: "Título não reconhecido." });
+      // Um de cada vez: trocas rápidas de episódio não se atropelam no banco.
+      const liveState = liveStates[id];
+      const cleanTitle = typeof title === "string" ? title.trim().slice(0, 200) || null : null;
+      const task = (liveState.selecting || Promise.resolve()).catch(() => {})
+        .then(() => selectStreamingVideo(id, socket.user.id, videoId, cleanTitle));
+      liveState.selecting = task;
+      await task;
+      return callback?.({ success: true });
+    } catch (error) {
+      console.error("Erro ao escolher título do streaming:", error);
+      return callback?.({ success: false, message: "Não foi possível abrir o título para a sala." });
+    }
+  });
 
   /*
     Avançar manualmente
@@ -1664,8 +1720,10 @@ io.on("connection", (socket) => {
           return;
         }
 
+        const receivedAt = Date.now();
         await settleProjection(normalizedRoomId);
-        setLiveClock(liveState, currentTime, true);
+        // O vídeo continuou tocando enquanto o banco respondia.
+        setLiveClock(liveState, Number(currentTime) + (Date.now() - receivedAt) / 1000, true);
         broadcastLiveSync(normalizedRoomId, liveState);
 
         await prisma.liveSession.update({

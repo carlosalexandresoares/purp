@@ -3,6 +3,7 @@ const http = require('node:http');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const proxy = require('http-proxy');
+const { createStreaming } = require('./streaming');
 
 const configuredUrl = process.env.PURP_SERVER_URL || 'https://project-dacj.onrender.com';
 const backend = new URL(configuredUrl);
@@ -255,5 +256,25 @@ ipcMain.on('purp:notification', (event, data) => {
   notice.show();
 });
 
-app.on('before-quit', () => { quitting = true; server?.close(); });
+// Janela da Netflix, Crunchyroll, HBO Max ou Prime Video, comandada só pela página do Purp.
+const fromPurp = event => event.sender === mainWindow?.webContents &&
+  event.senderFrame === event.sender.mainFrame && event.senderFrame.url.startsWith(`${localOrigin}/`);
+const toPurp = (channel, data) => {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, data);
+};
+const streaming = createStreaming({
+  profile: path.join(app.getPath('userData'), 'streaming'),
+  driver: () => fs.readFile(path.join(assets, 'script', 'streaming-driver.js'), 'utf8'),
+  onState: state => toPurp('purp:streaming-state', state),
+  onClosed: () => toPurp('purp:streaming-closed'),
+});
+ipcMain.handle('purp:streaming-open', (event, url) => {
+  if (!fromPurp(event)) throw new Error('Pedido recusado.');
+  return streaming.open(url);
+});
+ipcMain.on('purp:streaming-sync', (event, order) => { if (fromPurp(event)) streaming.sync(order); });
+ipcMain.on('purp:streaming-focus', event => { if (fromPurp(event)) streaming.focus(); });
+ipcMain.on('purp:streaming-close', event => { if (fromPurp(event)) streaming.close(); });
+
+app.on('before-quit', () => { quitting = true; streaming.close(); server?.close(); });
 app.on('activate', () => { if (mainWindow) mainWindow.show(); else createWindow(); });

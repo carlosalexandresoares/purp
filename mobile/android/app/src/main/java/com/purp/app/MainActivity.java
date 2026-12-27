@@ -24,6 +24,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PurpUpdatePlugin.class);
         registerPlugin(PurpScreenSharePlugin.class);
         registerPlugin(PurpPipPlugin.class);
+        registerPlugin(PurpStreamingPlugin.class);
         super.onCreate(savedInstanceState);
         keepContentClearOfSystemBars();
     }
@@ -81,6 +82,10 @@ public class MainActivity extends BridgeActivity {
         super.onPictureInPictureModeChanged(active, newConfig);
         if (active) inPipSession = true;
         notifyPip(active, false);
+        PluginHandle streaming = getBridge() == null ? null : getBridge().getPlugin("PurpStreaming");
+        if (streaming != null && streaming.getInstance() instanceof PurpStreamingPlugin) {
+            ((PurpStreamingPlugin) streaming.getInstance()).pipChanged();
+        }
     }
 
     private void notifyPip(boolean active, boolean dismissed) {

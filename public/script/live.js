@@ -9,6 +9,8 @@ import {
   setButtonLoading,
 } from "./utils.js";
 import { isTwitch, mediaTitle, parseMediaLink } from './media-source.js';
+import { describeStreaming, parseStreamingLink } from './streaming-source.js';
+import { openService, streamingAvailable } from './streaming.js';
 
 import {
   applyVideoState,
@@ -17,7 +19,7 @@ import {
   stopPlayer,
   stopTimeUpdater,
   updatePlayerButton,
-} from "./youtube.js?v=15";
+} from "./youtube.js?v=16";
 
 function setLiveFormMessage(
   message,
@@ -363,11 +365,24 @@ function addVideoToPlaylist() {
   const videoId =
     parseMediaLink(
       dom.liveVideoLink.value
+    ) || parseStreamingLink(
+      dom.liveVideoLink.value
     );
+
+  const streaming = describeStreaming(videoId);
+
+  if (streaming && !streamingAvailable()) {
+    setLiveFormMessage(
+      `${streaming.name} funciona no app do Purp para Android ou Windows.`,
+      "error"
+    );
+
+    return;
+  }
 
   if (!videoId) {
     setLiveFormMessage(
-      "Cole um link do YouTube (vídeo ou live) ou da Twitch (canal ou vídeo).",
+      "Cole um link do YouTube ou da Twitch, ou escolha um serviço nos botões.",
       "error"
     );
 
@@ -385,7 +400,7 @@ function addVideoToPlaylist() {
     {
       roomId: state.roomId,
       videoId,
-      title: mediaTitle(videoId,
+      title: streaming?.name || mediaTitle(videoId,
         `Vídeo ${state.currentPlaylist.length + 1}`),
     },
     (response) => {
@@ -475,6 +490,26 @@ export function initializeLive() {
   dom.addToPlaylistButton.addEventListener(
     "click",
     addVideoToPlaylist
+  );
+
+  document.querySelectorAll("[data-streaming-service]").forEach((button) =>
+    button.addEventListener("click", () => {
+      if (!state.isLiveHost) {
+        return;
+      }
+
+      const problem = openService(button.dataset.streamingService);
+      setLiveFormMessage(problem || "", problem ? "error" : "");
+
+      if (!problem) {
+        // Dá lugar ao vídeo e à faixa que mostra a sincronia.
+        state.liveDetailsOpen = false;
+        updateLiveDetails();
+      }
+
+      updatePlayerButton();
+      syncMiniPlayer();
+    })
   );
 
   dom.liveVideoLink.addEventListener(
