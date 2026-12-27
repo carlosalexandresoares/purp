@@ -11,7 +11,9 @@
 - **Site e iPhone:** não têm como comandar esses serviços; aparece o aviso para usar o app.
 - **Limites:** no Prime Video o endereço é o da temporada inteira, então cada pessoa precisa abrir o mesmo episódio (o app avisa qual). Catálogo e idioma mudam por país e plano. Os serviços podem mudar o site ou recusar o aparelho a qualquer momento.
 
-**Situação em 27/12/2026:** publicado só no servidor e no site. Android beta 52 e Windows 0.1.45 ainda não foram publicados: falta a chave de assinatura das betas anteriores e o `google-services.json` para o APK, e o envio dos arquivos ao GitHub. Os manifestos continuam na beta 51 / 0.1.44.
+**Troca de assinatura:** a chave das betas até a 51 se perdeu quando o PC foi formatado. A beta 52 usa uma chave nova, então quem tem o app antigo precisa desinstalar e instalar de novo uma vez (o Android recusa a atualização por cima). O aviso está na página de downloads e no `versionName` de `androidRelease.json`, que a janela de atualização do app antigo mostra. Na próxima versão, volte o `versionName` ao formato normal e confira a assinatura contra a nova.
+
+Android beta 52: 59350098 bytes, SHA-256 ec73e4d06c2b6526247a71206b4030ef4d17b3aaa5a27e0657b8f5f95aa97e02, assinatura debug nova (795918fb625224fdc6b542426e6c7d7ed75c21790ad6104de72d27dddbd71e22). Windows 0.1.45: 175059922 bytes, SHA-256 58b379d344a3b3a2755ad97aac87558aa91cbf869ca8833b98c0c16c1e285ac1, sem assinatura de código.
 
 Conferido: sincronia no Chrome e no Edge com um vídeo simulado (diferença de cerca de 0,05 s), os quatro sites reais abrindo com suporte a vídeo protegido, e a sala com duas contas de teste. Não testado: reprodução com contas reais dos serviços, nem o app Android num aparelho (só compilado).
 

@@ -34,3 +34,5 @@ a.download-button:hover { background: #9252ee; transform: translateY(-2px); }
 
 .ios-steps { margin: -12px 0 22px; padding-left: 20px; color: #c5b6d5; line-height: 1.6; }
 .ios-steps strong { color: #fff; }
+
+.download-reinstall { padding: 10px 12px; border: 1px solid #ffac62; border-radius: 12px; background: #ffac621f; font-size: 14px; }
