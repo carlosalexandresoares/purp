@@ -10,7 +10,7 @@ import {
 } from "./utils.js";
 import { isTwitch, mediaTitle, parseMediaLink } from './media-source.js';
 import { describeStreaming, parseStreamingLink } from './streaming-source.js';
-import { openService, streamingAvailable } from './streaming.js';
+import { openService, streamingAvailable } from './streaming.js?v=2';
 
 import {
   applyVideoState,
@@ -19,7 +19,7 @@ import {
   stopPlayer,
   stopTimeUpdater,
   updatePlayerButton,
-} from "./youtube.js?v=16";
+} from "./youtube.js?v=17";
 
 function setLiveFormMessage(
   message,

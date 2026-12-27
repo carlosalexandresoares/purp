@@ -11,6 +11,13 @@ const native = window !== window.top ? null : window.PurpStreaming ||
   (window.purpDesktop?.streaming ? { mode: 'window', ...window.purpDesktop.streaming } : null);
 const DOWNLOAD_HINT = 'Netflix, Crunchyroll, HBO Max e Prime Video funcionam no app do Purp para Android ou Windows.';
 
+// No site não há como comandar o serviço: oferece o app do aparelho da pessoa.
+function appDownload() {
+  if (/Android/i.test(navigator.userAgent)) return { label: 'Baixar o app para Android', href: '/downloads.html' };
+  if (/Windows/i.test(navigator.userAgent)) return { label: 'Baixar o app para Windows', href: '/downloads/windows' };
+  return null;
+}
+
 let service = null;       // Serviço no palco agora.
 let roomKey = null;       // Vídeo combinado com a sala.
 let snapshot = null;      // { playing, time, at } recebido do servidor.
@@ -67,6 +74,14 @@ function buildUi() {
   const text = element('p', 'streaming-card-text');
   const openButton = actionButton('Entrar e assistir', openHere, true);
   card.append(logo, text, openButton);
+  const download = native ? null : appDownload();
+  if (download) {
+    const link = element('a', 'live-button live-button-primary streaming-download', download.label);
+    link.href = download.href;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    card.append(link);
+  }
   const bar = element('div', 'streaming-bar');
   const status = element('span', 'streaming-status');
   status.setAttribute('role', 'status');
@@ -104,7 +119,10 @@ function render() {
   if (logo.getAttribute('src') !== info.logo) { logo.src = info.logo; logo.alt = info.name; }
   const title = roomTitle();
   const host = state.currentLiveHost?.username || 'O apresentador';
-  text.textContent = !native ? DOWNLOAD_HINT : opened
+  text.textContent = !native
+    ? appDownload() ? `Para assistir junto na ${info.name}, abra esta sala pelo app do Purp. Pelo site não dá para sincronizar.`
+      : `${info.name} só sincroniza no app do Purp para Android ou Windows.`
+    : opened
     ? native.mode === 'window' ? `${info.name} aberta em outra janela.` : 'Abrindo...'
     : isHost() ? `Abra a ${info.name} para continuar.`
       : `${host} está assistindo${title ? `: ${title}` : ` na ${info.name}`}. Entre com a sua conta para assistir junto.`;

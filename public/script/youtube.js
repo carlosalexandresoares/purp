@@ -3,7 +3,7 @@ import dom from "./dom.js";
 import { syncMiniPlayer, hideMiniPlayer, returnToProjection } from './mini-player.js?v=13';
 import { PlayerState, TwitchPlayer, describeMedia, isTwitch, jumpToLiveEdge, loadTwitch, playerIsLive } from './media-source.js';
 import { isStreaming } from './streaming-source.js';
-import { hideStreaming, initializeStreaming, showStreaming, streamingActive } from './streaming.js';
+import { hideStreaming, initializeStreaming, showStreaming, streamingActive } from './streaming.js?v=2';
 
 let apiPromise;
 let playerPromise;

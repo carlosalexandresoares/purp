@@ -132,3 +132,4 @@
   .streaming-service { grid-auto-flow: column; justify-content: center; align-items: center; gap: 10px; min-height: 46px; padding: 6px 10px; font-size: 12px; }
   .streaming-service img { width: 50px; height: 24px; }
 }
+.streaming-download { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
